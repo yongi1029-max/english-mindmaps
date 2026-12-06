@@ -1,42 +1,49 @@
 /**
- * 英文不繞路 — 雙館心智圖互動與 A4 渲染引擎
+ * 英文不繞路 — 三館旗艦心智圖互動、隨堂測驗與 A4 渲染引擎
  * 支援：
- *   1. CEFR 分級館（A1–C2，310 張）
- *   2. 台灣國高中 55 張文法特輯（8 大模組，奶油點陣紙感＋黃色螢光筆標註＋對照表＋考試小撇步）
- *   3. 依篩選結果批次列印 A4 PDF
- *   4. Web Speech API 英文例句單句／整頁語音朗讀
+ *   1. CEFR 分級館（A1–C2，310 張，含 GEPT / 劍橋對照與自動考點高亮）
+ *   2. 台灣國高中 63 張文法特輯（9 大模組，含 8 大高頻魔鬼考點）
+ *   3. GEPT × 劍橋英檢實戰館（40 張，初～高級・YLE/KET/PET/FCE/CAE/CPE）
+ *   4. 每張 3 題即時隨堂小測驗（附詳解）
+ *   5. 個人學習進度追蹤（✅ 已學會 / ⭐ 待複習，localStorage 持久化）
+ *   6. 跨館相關主題延伸閱讀跳轉、依篩選批次列印 A4 PDF、Web Speech 語音朗讀
  */
 (function () {
+  const STORAGE_KEY = 'english_mindmaps_progress_v1';
+
   const COLLECTIONS = {
     cefr: {
       key: 'cefr',
       name: 'CEFR 分級館（A1–C2）',
+      shortName: 'CEFR',
       groups: window.MINDMAP_LEVELS || {},
       catalog: window.MINDMAP_CATALOG || [],
       data: window.MINDMAP_DATA || {},
       categories: ['全部', '文法', '單字', '溝通與寫作', '片語動詞', '發音與拼字'],
       bannerTitle: 'CEFR A1 到 C2 完整 310 張英文心智圖藍圖',
-      bannerDesc: '涵蓋文法、核心單字、職場溝通與寫作、片語動詞、發音與拼字。點擊卡片即可開啟還原版 A4 心智圖、聆聽英文發音與列印 PDF。'
+      bannerDesc: '涵蓋文法、核心單字、職場溝通與寫作、片語動詞、發音與拼字，各級同步標註 GEPT 與劍橋對應等級。'
     },
     tw55: {
       key: 'tw55',
-      name: '台灣國高中 55 張文法特輯',
+      name: '台灣國高中 63 張文法特輯',
+      shortName: '國高中特輯',
       groups: window.TW_MODULES || {},
       catalog: window.TW_CATALOG || [],
       data: window.TW_MINDMAP_DATA || {},
-      categories: ['全部', '國中基礎', '國中後段～高中', '寫作與考試整理'],
-      bannerTitle: '台灣國高中 55 張圖解文法地圖（8 大模組）',
-      bannerDesc: '專為台灣國一至高三段考、會考、學測整理：採用台灣課本文法名詞、奶油點陣紙感、黃色螢光筆考點標註、常見錯誤與考試小撇步。'
+      categories: ['全部', '國中基礎', '國中後段～高中', '寫作與考試整理', '魔鬼考點專題'],
+      bannerTitle: '台灣國高中 63 張圖解文法地圖（9 大模組）',
+      bannerDesc: '專為台灣國一至高三段考、會考、學測整理：含 8 大高頻魔鬼考點、奶油點陣紙感、黃色螢光筆考點標註與考試小撇步。'
     },
     exam40: {
       key: 'exam40',
       name: 'GEPT × 劍橋英檢實戰館',
+      shortName: 'GEPT／劍橋',
       groups: window.EXAM_MODULES || {},
       catalog: window.EXAM_CATALOG || [],
       data: window.EXAM_MINDMAP_DATA || {},
       categories: ['全部', '聽力與口說', '閱讀與文法', '寫作實戰', '語用與文法', '兒童與基礎'],
       bannerTitle: 'GEPT 全民英檢 × 劍橋主流英檢實戰館（40 張）',
-      bannerDesc: '涵蓋 GEPT 初級～高級，以及劍橋 YLE / KET / PET / FCE / CAE / CPE 的聽、說、讀、寫與 Use of English 實戰解題策略、必考句型與評分加分撇步。'
+      bannerDesc: '涵蓋 GEPT 初級～高級，以及劍橋 YLE / KET / PET / FCE / CAE / CPE 的聽、說、讀、寫與 Use of English 實戰解題策略。'
     }
   };
 
@@ -51,13 +58,33 @@
     '#34495E'
   ];
 
+  // 讀取個人學習進度 { [id]: 'learned' | 'review' }
+  function loadProgress() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function saveProgress(map) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
+    } catch (e) {
+      // ignore storage quota / private mode errors
+    }
+  }
+
   const state = {
-    collection: 'cefr', // 'cefr' | 'tw55'
+    collection: 'cefr',
     level: 'ALL',
     category: '全部',
-    status: 'all', // all | ready | planned
+    status: 'all', // all | review | learned | unseen
     query: '',
-    activeMapId: null
+    activeMapId: null,
+    highlightEnabled: true,
+    progress: loadProgress()
   };
 
   const el = {
@@ -79,11 +106,17 @@
     btnPrevMap: document.getElementById('btnPrevMap'),
     btnNextMap: document.getElementById('btnNextMap'),
     readerCounter: document.getElementById('readerCounter'),
+    btnToggleLearned: document.getElementById('btnToggleLearned'),
+    btnToggleReview: document.getElementById('btnToggleReview'),
+    btnToggleHighlight: document.getElementById('btnToggleHighlight'),
+    btnToggleQuiz: document.getElementById('btnToggleQuiz'),
     ttsAccent: document.getElementById('ttsAccent'),
     ttsRate: document.getElementById('ttsRate'),
     btnSpeakAll: document.getElementById('btnSpeakAll'),
     btnPrintSingle: document.getElementById('btnPrintSingle'),
     singleSheetStage: document.getElementById('singleSheetStage'),
+    quizPanel: document.getElementById('quizPanel'),
+    relatedPanel: document.getElementById('relatedPanel'),
     printContainer: document.getElementById('printContainer'),
     modalBackdrop: document.getElementById('modalBackdrop'),
     modalTitle: document.getElementById('modalTitle'),
@@ -103,13 +136,35 @@
   function updateProgress() {
     const allCols = Object.values(COLLECTIONS);
     const totalAll = allCols.reduce((sum, c) => sum + c.catalog.length, 0);
-    const readyAll = allCols.reduce((sum, c) => sum + getReadyCatalogItems(c).length, 0);
-    el.progressText.textContent = `全站已完成 ${readyAll} / ${totalAll} 張`;
+    const vals = Object.values(state.progress);
+    const learnedCount = vals.filter((v) => v === 'learned').length;
+    const reviewCount = vals.filter((v) => v === 'review').length;
+    el.progressText.textContent = `已學會 ${learnedCount} / ${totalAll} 張` + (reviewCount ? ` · 待複習 ${reviewCount}` : '');
   }
 
-  // 切換雙館
-  function switchCollection(key) {
-    if (!COLLECTIONS[key] || state.collection === key) return;
+  function setItemProgress(id, statusVal) {
+    if (state.progress[id] === statusVal) {
+      delete state.progress[id];
+    } else {
+      state.progress[id] = statusVal;
+    }
+    saveProgress(state.progress);
+    updateProgress();
+    syncReaderStudyButtons();
+  }
+
+  function syncReaderStudyButtons() {
+    if (!state.activeMapId) return;
+    const st = state.progress[state.activeMapId];
+    el.btnToggleLearned.classList.toggle('is-learned', st === 'learned');
+    el.btnToggleLearned.textContent = st === 'learned' ? '✅ 已學會（取消）' : '✅ 標記已學會';
+    el.btnToggleReview.classList.toggle('is-review', st === 'review');
+    el.btnToggleReview.textContent = st === 'review' ? '⭐ 待複習中' : '⭐ 待複習';
+  }
+
+  // 切換三館
+  function switchCollection(key, skipRender) {
+    if (!COLLECTIONS[key]) return;
     stopSpeaking();
     state.collection = key;
     state.level = 'ALL';
@@ -121,10 +176,12 @@
       btn.classList.toggle('active', btn.dataset.collection === key);
     });
 
-    renderLevelTabs();
-    renderLevelBanner();
-    renderCategoryFilters();
-    renderCatalogGrid();
+    if (!skipRender) {
+      renderLevelTabs();
+      renderLevelBanner();
+      renderCategoryFilters();
+      renderCatalogGrid();
+    }
   }
 
   // 渲染分級／模組分頁列
@@ -177,25 +234,26 @@
     const isExam = col.key === 'exam40';
 
     if (state.level === 'ALL') {
-      const readyCount = getReadyCatalogItems(col).length;
+      const learnedInCol = col.catalog.filter((c) => state.progress[c.id] === 'learned').length;
       el.levelBanner.style.borderLeftColor = isTw ? '#c05621' : isExam ? '#4f46e5' : '#0f172a';
       el.levelBanner.innerHTML = `
         <div>
           <h2>${col.bannerTitle}</h2>
           <p>${col.bannerDesc}</p>
         </div>
-        <div class="level-banner-stats">本館已完成 ${readyCount} / ${col.catalog.length} 張</div>
+        <div class="level-banner-stats">共 ${col.catalog.length} 張 · 已學會 ${learnedInCol} 張</div>
       `;
       return;
     }
 
     const g = col.groups[state.level];
     const items = col.catalog.filter((c) => c.level === g.code);
-    const readyCount = items.filter((c) => Boolean(col.data[c.id])).length;
+    const learnedCount = items.filter((c) => state.progress[c.id] === 'learned').length;
     el.levelBanner.style.borderLeftColor = g.color;
-    const titleText = isTw || isExam
-      ? `${g.name} · ${g.enName}（${items.length} 張）— ${g.stage}`
-      : `${g.code} · ${g.name}（${items.length} 張）— ${g.approx}`;
+    const titleText =
+      isTw || isExam
+        ? `${g.name} · ${g.enName}（${items.length} 張）— ${g.stage}`
+        : `${g.code} · ${g.name}（${items.length} 張）— ${g.approx}`;
 
     el.levelBanner.innerHTML = `
       <div>
@@ -203,7 +261,7 @@
         <p>${g.summary}</p>
       </div>
       <div class="level-banner-stats" style="color:${g.color};background:${g.colorLight};border-color:${g.colorBorder}">
-        本區已完成 ${readyCount} / ${items.length} 張
+        已學會 ${learnedCount} / ${items.length} 張
       </div>
     `;
   }
@@ -241,9 +299,10 @@
     return col.catalog.filter((item) => {
       if (state.level !== 'ALL' && item.level !== state.level) return false;
       if (state.category !== '全部' && item.category !== state.category) return false;
-      const isReady = Boolean(col.data[item.id]);
-      if (state.status === 'ready' && !isReady) return false;
-      if (state.status === 'planned' && isReady) return false;
+      const st = state.progress[item.id] || 'unseen';
+      if (state.status === 'learned' && st !== 'learned') return false;
+      if (state.status === 'review' && st !== 'review') return false;
+      if (state.status === 'unseen' && st !== 'unseen') return false;
       if (q) {
         const hay = `${item.id} ${item.title} ${item.centerLabel} ${item.category} ${item.level}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -260,12 +319,12 @@
     const readyItems = items.filter((i) => Boolean(col.data[i.id]));
     const readyInView = readyItems.length;
 
-    el.resultsMeta.textContent = `顯示 ${items.length} 張主題（其中 ${readyInView} 張已完成完整心智圖，點擊即可閱讀、朗讀與列印）`;
+    el.resultsMeta.textContent = `顯示 ${items.length} 張心智圖（點擊卡片即可閱讀、語音朗讀、隨堂測驗與列印 A4 PDF）`;
 
     const scopeLabel =
       state.level === 'ALL'
         ? isTw
-          ? ' 55 張特輯'
+          ? ' 63 張特輯'
           : col.key === 'exam40'
           ? '英檢 40 張'
           : '目前篩選'
@@ -276,7 +335,7 @@
     if (items.length === 0) {
       el.catalogGrid.innerHTML = `
         <div style="grid-column:1/-1;text-align:center;padding:48px 16px;color:#64748b;background:#fff;border-radius:12px;border:1px dashed #cbd5e1;">
-          找不到符合條件的心智圖主題，請調整搜尋關鍵字或篩選條件。
+          找不到符合條件的心智圖，請調整搜尋關鍵字或篩選條件。
         </div>
       `;
       return;
@@ -285,10 +344,17 @@
     el.catalogGrid.innerHTML = items
       .map((item) => {
         const g = col.groups[item.level];
-        const isReady = Boolean(col.data[item.id]);
         const badgeText = isTw ? `圖 ${String(item.index).padStart(2, '0')}` : item.id;
+        const st = state.progress[item.id];
+        const statusHtml =
+          st === 'learned'
+            ? '<span class="topic-status ready">✅ 已學會</span>'
+            : st === 'review'
+            ? '<span class="topic-status review">⭐ 待複習</span>'
+            : '<span class="topic-status planned">點擊學習</span>';
+
         return `
-          <article class="topic-card ${isReady ? 'is-ready' : 'is-planned'}"
+          <article class="topic-card is-ready"
                    data-id="${item.id}"
                    style="--lvl-color:${g.color};--lvl-light:${g.colorLight};">
             <div class="topic-card-top">
@@ -296,15 +362,13 @@
                 <span class="topic-id-pill">${badgeText}</span>
                 <span>${item.category}</span>
               </div>
-              <span class="topic-status ${isReady ? 'ready' : 'planned'}">
-                ${isReady ? '● 已完成' : '待擴充'}
-              </span>
+              ${statusHtml}
             </div>
             <h3 class="topic-title">${escapeHtml(item.title)}</h3>
             <p class="topic-sub">${escapeHtml(item.centerLabel)}</p>
             <div class="topic-footer">
               <span>第 ${item.index} / ${col.catalog.length} 張</span>
-              <span>${isReady ? '點擊開啟 A4 心智圖 →' : '查看擴充範本 →'}</span>
+              <span>開啟心智圖・測驗 →</span>
             </div>
           </article>
         `;
@@ -314,23 +378,52 @@
     el.catalogGrid.querySelectorAll('.topic-card').forEach((card) => {
       card.addEventListener('click', () => {
         const id = card.dataset.id;
-        if (col.data[id]) {
-          openReader(id);
-        } else {
-          openPlannedModal(id);
-        }
+        if (col.data[id]) openReader(id);
       });
     });
   }
 
-  // 支援 ==黃色螢光筆重點標註==
-  function renderHighlightedHtml(str) {
-    const escaped = escapeHtml(str);
-    return escaped.replace(/==(.+?)==/g, '<mark class="hl">$1</mark>');
+  // 從主題抽取自動考點關鍵字（讓沒有 ==...== 的 CEFR 310 張也享有黃色螢光標記）
+  const STOP_WORDS = new Set([
+    'the', 'and', 'for', 'with', 'that', 'this', 'from', 'your', 'about', 'words',
+    'verbs', 'nouns', 'basic', 'advanced', 'common', 'uses', 'part', 'english',
+    'vs', 'simple', 'past', 'present', 'future', 'tense', 'tenses', 'clauses',
+    'phrasal', 'confusing', 'questions', 'sentences', 'patterns', 'rules'
+  ]);
+
+  function extractAutoKeywords(catalogItem, mapData) {
+    const src = `${catalogItem.centerLabel || ''} ${mapData.title || ''}`;
+    const matches = src.match(/[A-Za-z][A-Za-z'-]{1,}/g) || [];
+    const uniq = [];
+    for (const w of matches) {
+      const lw = w.toLowerCase();
+      if (lw.length < 2 || STOP_WORDS.has(lw)) continue;
+      if (!uniq.includes(lw)) uniq.push(lw);
+    }
+    return uniq.slice(0, 6);
+  }
+
+  function renderHighlightedHtml(str, autoKeywords) {
+    const raw = String(str ?? '');
+    if (!state.highlightEnabled) {
+      return escapeHtml(raw.replace(/==(.+?)==/g, '$1'));
+    }
+    if (raw.includes('==')) {
+      return escapeHtml(raw).replace(/==(.+?)==/g, '<mark class="hl">$1</mark>');
+    }
+    let html = escapeHtml(raw);
+    if (autoKeywords && autoKeywords.length) {
+      const escapedTerms = autoKeywords
+        .map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+        .sort((a, b) => b.length - a.length);
+      const regex = new RegExp(`\\b(${escapedTerms.join('|')})\\b`, 'gi');
+      html = html.replace(regex, '<mark class="hl">$1</mark>');
+    }
+    return html;
   }
 
   // =========================================================================
-  // 建立單張 A4 心智圖 DOM（支援 CEFR 風格與台灣 55 張奶油點陣＋螢光標註風格）
+  // 建立單張 A4 心智圖 DOM
   // =========================================================================
   function buildA4SheetElement(catalogItem, mapData, colKey) {
     const col = COLLECTIONS[colKey || state.collection];
@@ -341,6 +434,7 @@
     const half = Math.ceil(branches.length / 2);
     const leftBranches = branches.slice(0, half);
     const rightBranches = branches.slice(half);
+    const autoKw = !isTw && !isExam ? extractAutoKeywords(catalogItem, mapData) : [];
 
     const sheet = document.createElement('section');
     sheet.className = isTw ? 'a4-sheet theme-tw' : isExam ? 'a4-sheet theme-exam' : 'a4-sheet';
@@ -355,7 +449,7 @@
           (ex) => `
           <div class="example-item">
             <div class="example-en">
-              <span>${renderHighlightedHtml(ex.en)}</span>
+              <span>${renderHighlightedHtml(ex.en, autoKw)}</span>
               <button type="button" class="btn-speak-inline no-print" data-speak="${escapeHtml(ex.en)}" title="點擊朗讀這句英文" aria-label="朗讀例句">🔊</button>
             </div>
             <div class="example-zh">${renderHighlightedHtml(ex.zh)}</div>
@@ -381,7 +475,6 @@
     const leftHtml = leftBranches.map((b, i) => renderBranchCard(b, i, 'left')).join('');
     const rightHtml = rightBranches.map((b, i) => renderBranchCard(b, half + i, 'right')).join('');
 
-    // 選配：總整理對照表（如 12 種時態矩陣表、主動 vs 被動轉換表）
     let tableHtml = '';
     if (mapData.table && Array.isArray(mapData.table.headers) && Array.isArray(mapData.table.rows)) {
       const ths = mapData.table.headers.map((h) => `<th>${escapeHtml(h)}</th>`).join('');
@@ -399,7 +492,6 @@
       `;
     }
 
-    // 選配：考試小撇步（台灣特輯與英檢館專屬）
     const examTipHtml = mapData.examTip
       ? `
         <div class="exam-tip-box">
@@ -410,12 +502,13 @@
       : '';
 
     const badgeText = isTw ? `圖 ${String(catalogItem.index).padStart(2, '0')}` : isExam ? catalogItem.id : g.code;
-    const metaLine = isTw || isExam
-      ? `${g.name} · ${g.enName} · ${catalogItem.category}`
-      : `${catalogItem.category} · ${catalogItem.id} · ${g.name}`;
+    const metaLine =
+      isTw || isExam
+        ? `${g.name} · ${g.enName} · ${catalogItem.category}`
+        : `${catalogItem.category} · ${catalogItem.id} · ${g.name}（${g.approx}）`;
     const brandText = isTw ? '一頁懂英文 · 台灣特輯' : isExam ? 'GEPT × 劍橋實戰館' : '英文不繞路';
     const footerLeft = isTw
-      ? `台灣國高中 55 張圖解文法地圖 · ${g.name}（${g.stage}）`
+      ? `台灣國高中 63 張圖解文法地圖 · ${g.name}（${g.stage}）`
       : isExam
       ? `GEPT × 劍橋英檢實戰館 · ${g.name}（${g.enName}）`
       : `英文不繞路 · CEFR ${g.code}（${g.approx}）`;
@@ -451,14 +544,14 @@
 
       <div class="sheet-bottom">
         <div class="mistake-box">
-          <span class="box-tag tag-mistake">${isTw ? '⚠️ 常見錯誤 Common Mistakes' : '錯誤示範'}</span>
+          <span class="box-tag tag-mistake">${isTw || isExam ? '⚠️ 常見錯誤 Common Mistakes' : '錯誤示範'}</span>
           <div class="mistake-row">
             <span>❌</span>
             <span class="mistake-wrong">${escapeHtml(mapData.mistake.wrong)}</span>
           </div>
           <div class="mistake-row">
             <span>✅</span>
-            <span class="mistake-right">${renderHighlightedHtml(mapData.mistake.right)}</span>
+            <span class="mistake-right">${renderHighlightedHtml(mapData.mistake.right, autoKw)}</span>
           </div>
           <div class="mistake-why"><strong>為什麼：</strong>${renderHighlightedHtml(mapData.mistake.why)}</div>
         </div>
@@ -523,6 +616,244 @@
   }
 
   // =========================================================================
+  // 隨堂小測驗引擎（支援手寫 quiz 題庫 ＋ 全站 413 張智慧動態出題）
+  // =========================================================================
+  function stripMarks(s) {
+    return String(s || '').replace(/==(.+?)==/g, '$1').trim();
+  }
+
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function buildQuestionsForMap(mapData) {
+    if (Array.isArray(mapData.quiz) && mapData.quiz.length >= 2) {
+      return mapData.quiz.slice(0, 3);
+    }
+
+    const questions = [];
+    const allExamples = [];
+    (mapData.branches || []).forEach((b) => {
+      (b.examples || []).forEach((ex) => {
+        allExamples.push({ en: stripMarks(ex.en), zh: stripMarks(ex.zh), branchTitle: b.title });
+      });
+    });
+
+    // 題目 1：常見錯誤改錯判斷題（直接取自 mistake）
+    if (mapData.mistake && mapData.mistake.wrong && mapData.mistake.right) {
+      const correctStr = stripMarks(mapData.mistake.right);
+      const wrongStr = stripMarks(mapData.mistake.wrong);
+      const distractors = shuffle(
+        allExamples
+          .map((e) => e.en)
+          .filter((e) => e !== correctStr && e !== wrongStr)
+      ).slice(0, 2);
+      const opts = shuffle([
+        { text: correctStr, ok: true },
+        { text: wrongStr, ok: false },
+        ...distractors.map((d) => ({ text: d, ok: false }))
+      ]);
+      questions.push({
+        q: `【常見錯誤排雷】針對「${mapData.title}」，下列哪一句是正確且道地的修正寫法？`,
+        options: opts.map((o) => o.text),
+        answer: opts.findIndex((o) => o.ok),
+        explain: `正確寫法為「${correctStr}」。${stripMarks(mapData.mistake.why)}`
+      });
+    }
+
+    // 題目 2 & 3：例句語意與重點分類配對題
+    const picked = shuffle(allExamples).slice(0, 2);
+    picked.forEach((target, idx) => {
+      const otherBranches = shuffle(
+        (mapData.branches || []).map((b) => b.title).filter((t) => t !== target.branchTitle)
+      ).slice(0, 3);
+
+      if (idx === 0 && otherBranches.length >= 2) {
+        const opts = shuffle([
+          { text: target.branchTitle, ok: true },
+          ...otherBranches.map((t) => ({ text: t, ok: false }))
+        ]);
+        questions.push({
+          q: `【考點歸類】例句「${target.en}」主要示範本張心智圖的哪一個重點？`,
+          options: opts.map((o) => o.text),
+          answer: opts.findIndex((o) => o.ok),
+          explain: `此句翻譯為「${target.zh}」，對應重點為【${target.branchTitle}】。`
+        });
+      } else {
+        const wrongEns = shuffle(
+          allExamples.map((e) => e.en).filter((e) => e !== target.en)
+        ).slice(0, 3);
+        const opts = shuffle([
+          { text: target.en, ok: true },
+          ...wrongEns.map((e) => ({ text: e, ok: false }))
+        ]);
+        questions.push({
+          q: `【語意配對】哪一句英文最符合中文「${target.zh}」的用法？`,
+          options: opts.map((o) => o.text),
+          answer: opts.findIndex((o) => o.ok),
+          explain: `正確對應為「${target.en}」（屬於【${target.branchTitle}】）。`
+        });
+      }
+    });
+
+    return questions;
+  }
+
+  function renderQuizPanel(mapData) {
+    const questions = buildQuestionsForMap(mapData);
+    let answered = 0;
+    let correctCount = 0;
+
+    el.quizPanel.innerHTML = `
+      <div class="quiz-header">
+        <h3>📝 隨堂小測驗（共 ${questions.length} 題 · 即時批改附詳解）</h3>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="quiz-score" id="quizScore">作答進度：0 / ${questions.length}</span>
+          <button type="button" class="btn btn-secondary" id="btnRetryQuiz">🔄 再測一次</button>
+        </div>
+      </div>
+      <div id="quizList">
+        ${questions
+          .map(
+            (q, qi) => `
+          <div class="quiz-item" data-qi="${qi}">
+            <div class="quiz-q">${qi + 1}. ${escapeHtml(q.q)}</div>
+            <div class="quiz-options">
+              ${q.options
+                .map(
+                  (opt, oi) => `
+                <button type="button" class="quiz-opt" data-qi="${qi}" data-oi="${oi}">
+                  ${String.fromCharCode(65 + oi)}. ${escapeHtml(opt)}
+                </button>
+              `
+                )
+                .join('')}
+            </div>
+            <div class="quiz-explain hidden" id="quizExp-${qi}"></div>
+          </div>
+        `
+          )
+          .join('')}
+      </div>
+    `;
+
+    el.quizPanel.querySelectorAll('.quiz-opt').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const qi = Number(btn.dataset.qi);
+        const oi = Number(btn.dataset.oi);
+        const q = questions[qi];
+        const parent = el.quizPanel.querySelector(`.quiz-item[data-qi="${qi}"]`);
+        const allBtns = parent.querySelectorAll('.quiz-opt');
+        if (allBtns[0].disabled) return;
+
+        allBtns.forEach((b, idx) => {
+          b.disabled = true;
+          if (idx === q.answer) b.classList.add('correct');
+          else if (idx === oi) b.classList.add('wrong');
+        });
+
+        answered++;
+        if (oi === q.answer) correctCount++;
+        const scoreEl = document.getElementById('quizScore');
+        if (scoreEl) {
+          scoreEl.textContent =
+            answered === questions.length
+              ? `測驗完成：${correctCount} / ${questions.length} 題答對${correctCount === questions.length ? ' 🎉' : ''}`
+              : `作答進度：${answered} / ${questions.length}（對 ${correctCount} 題）`;
+        }
+
+        const expEl = document.getElementById(`quizExp-${qi}`);
+        if (expEl) {
+          expEl.innerHTML = `<strong>${oi === q.answer ? '✅ 答對了！' : '❌ 答錯囉！'}</strong> ${escapeHtml(q.explain)}`;
+          expEl.classList.remove('hidden');
+        }
+      });
+    });
+
+    const retryBtn = document.getElementById('btnRetryQuiz');
+    if (retryBtn) {
+      retryBtn.addEventListener('click', () => renderQuizPanel(mapData));
+    }
+  }
+
+  // =========================================================================
+  // 跨館相關主題延伸閱讀推薦（Knowledge Graph）
+  // =========================================================================
+  function tokenizeForMatch(text) {
+    const s = String(text || '').toLowerCase();
+    const enTokens = s.match(/[a-z]{3,}/g) || [];
+    const zhTokens = (s.match(/[\u4e00-\u9fff]{2,}/g) || []).flatMap((chunk) => {
+      const out = [];
+      for (let i = 0; i < chunk.length - 1; i++) out.push(chunk.slice(i, i + 2));
+      return out;
+    });
+    return new Set([...enTokens, ...zhTokens]);
+  }
+
+  function renderRelatedPanel(currentItem, currentColKey) {
+    const curTokens = tokenizeForMatch(`${currentItem.title} ${currentItem.centerLabel}`);
+    const candidates = [];
+
+    Object.values(COLLECTIONS).forEach((col) => {
+      col.catalog.forEach((item) => {
+        if (col.key === currentColKey && item.id === currentItem.id) return;
+        const tks = tokenizeForMatch(`${item.title} ${item.centerLabel}`);
+        let score = 0;
+        tks.forEach((t) => {
+          if (curTokens.has(t)) score += t.length >= 4 ? 3 : 2;
+        });
+        // 稍微加權跨館連結，讓使用者能發現台灣特輯與 GEPT/劍橋對應卡片
+        if (score > 0 && col.key !== currentColKey) score += 1.5;
+        if (score > 0) {
+          candidates.push({ item, col, score });
+        }
+      });
+    });
+
+    candidates.sort((a, b) => b.score - a.score);
+    const top4 = candidates.slice(0, 4);
+
+    if (!top4.length) {
+      el.relatedPanel.classList.add('hidden');
+      return;
+    }
+
+    el.relatedPanel.classList.remove('hidden');
+    el.relatedPanel.innerHTML = `
+      <h3>🔗 相關主題延伸閱讀（點擊可跨館跳轉）</h3>
+      <div class="related-grid">
+        ${top4
+          .map(({ item, col }) => {
+            const g = col.groups[item.level];
+            return `
+              <button type="button" class="related-card" data-col="${col.key}" data-id="${item.id}" style="--rel-color:${g.color};">
+                <div class="related-badge">${col.shortName} · ${item.id}</div>
+                <div class="related-title">${escapeHtml(item.title)}</div>
+              </button>
+            `;
+          })
+          .join('')}
+      </div>
+    `;
+
+    el.relatedPanel.querySelectorAll('.related-card').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const targetCol = btn.dataset.col;
+        const targetId = btn.dataset.id;
+        if (targetCol !== state.collection) {
+          switchCollection(targetCol, true);
+        }
+        openReader(targetId);
+      });
+    });
+  }
+
+  // =========================================================================
   // 英文語音朗讀（Web Speech API）
   // =========================================================================
   let isSpeakingAll = false;
@@ -556,7 +887,7 @@
     }
     clearSpeakingHighlight();
     if (el.btnSpeakAll) {
-      el.btnSpeakAll.textContent = '🔊 朗讀本頁例句';
+      el.btnSpeakAll.textContent = '🔊 朗讀本頁';
     }
   }
 
@@ -637,6 +968,8 @@
     el.btnPrevMap.disabled = idx === 0;
     el.btnNextMap.disabled = idx === readyItems.length - 1;
 
+    syncReaderStudyButtons();
+
     el.singleSheetStage.innerHTML = '';
     const sheet = buildA4SheetElement(item, mapData, col.key);
     el.singleSheetStage.appendChild(sheet);
@@ -649,6 +982,14 @@
       });
     });
 
+    // 重置並準備隨堂測驗（預設收合，點按鈕展開）
+    el.quizPanel.classList.add('hidden');
+    el.btnToggleQuiz.textContent = '📝 隨堂小測驗';
+    renderQuizPanel(mapData);
+
+    // 渲染跨館相關主題
+    renderRelatedPanel(item, col.key);
+
     requestAnimationFrame(() => drawMindmapConnectors(sheet));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -658,6 +999,10 @@
     state.activeMapId = null;
     el.readerView.classList.add('hidden');
     el.catalogView.classList.remove('hidden');
+    renderLevelTabs();
+    renderLevelBanner();
+    renderCategoryFilters();
+    renderCatalogGrid();
   }
 
   // 批次列印 A4 PDF
@@ -686,49 +1031,18 @@
     });
   }
 
-  // 待擴充卡片 Modal
-  function openPlannedModal(id) {
-    const col = getActiveCollection();
-    const item = col.catalog.find((c) => c.id === id);
-    if (!item) return;
-    const g = col.groups[item.level];
-    const targetVar = col.key === 'tw55' ? 'window.TW_MINDMAP_DATA' : 'window.MINDMAP_DATA';
-    const skeleton = `${targetVar}['${item.id}'] = {
-  title: '${item.title}',
-  center: '${item.centerLabel}',
-  core: '用一句簡明中文講清楚核心用法（可用 ==關鍵字== 加上黃色螢光標註）。',
-  branches: [
-    {
-      title: '分支 1 標題',
-      examples: [
-        { en: 'Example ==keyword== sentence.', zh: '例句中文翻譯。' }
-      ],
-      note: '補充小提示'
-    }
-  ],
-  mistake: { wrong: '常犯錯句', right: '正確句子', why: '原因解析' },
-  remember: '一句話記憶口訣',
-  examTip: '會考／學測高頻考點小撇步（選填）'
-};`;
-
-    el.modalTitle.textContent = `${item.id}｜${item.title}（待擴充）`;
-    el.modalBody.innerHTML = `
-      <p>這張心智圖屬於 <strong>${g.name}（${item.category}）</strong>。</p>
-      <pre class="code-block">${escapeHtml(skeleton)}</pre>
-    `;
-    el.modalBackdrop.classList.remove('hidden');
-  }
-
   // 擴充指南 Modal
   function openGuideModal() {
-    el.modalTitle.textContent = '系統說明與擴充指南（365 張雙館架構）';
+    el.modalTitle.textContent = '系統使用與學習攻略（413 張三館旗艦版）';
     el.modalBody.innerHTML = `
-      <p>本系統整合兩大完整專館，共 <strong>365 張</strong>可列印 A4 心智圖：</p>
+      <p>本系統整合三大專館，共 <strong>413 張</strong>可列印 A4 心智圖：</p>
       <ul style="padding-left:18px;display:flex;flex-direction:column;gap:6px;">
-        <li><strong>📚 CEFR 分級館（310 張）</strong>：<code>data/catalog.js</code> 與 <code>data/maps-a1.js</code>～<code>maps-c2.js</code>。</li>
-        <li><strong>🎯 台灣國高中 55 張文法特輯</strong>：<code>data/tw-catalog.js</code> 與 <code>data/maps-tw-1.js</code>～<code>maps-tw-4.js</code>，支援奶油點陣紙感、<code>==黃色螢光標註==</code>、總整理對照表與考試小撇步。</li>
+        <li><strong>📚 CEFR 分級館（310 張）</strong>：A1–C2 全階段文法・單字・職場・發音，同步標註 GEPT 與劍橋對照等級。</li>
+        <li><strong>🎯 台灣國高中 63 張文法特輯</strong>：9 大模組（含最新 8 大高頻魔鬼考點），搭配奶油點陣紙感與考試小撇步。</li>
+        <li><strong>🏆 GEPT × 劍橋英檢實戰館（40 張）</strong>：涵蓋 GEPT 初～高級與劍橋 YLE / KET / PET / FCE / CAE / CPE 實戰策略。</li>
       </ul>
-      <p><strong>列印 A4 PDF 技巧：</strong>點擊「列印目前篩選」或單張「列印此張 A4 PDF」→ 目的地選 <strong>另存為 PDF</strong>、紙張 <strong>A4</strong>、邊界 <strong>無</strong>、勾選 <strong>背景圖形</strong> 即可得到高質感彩色 PDF。</p>
+      <p><strong>進階學習工具：</strong>每張皆支援 <strong>✅ 已學會 / ⭐ 待複習</strong>（自動儲存於本機瀏覽器）、<strong>📝 3 題即時隨堂小測驗</strong>、<strong>✨ 考點黃色螢光高亮</strong>、<strong>🔊 美式／英式朗讀</strong> 與 <strong>🔗 跨館延伸閱讀</strong>。</p>
+      <p><strong>列印 A4 PDF 技巧：</strong>點選列印 → 目的地選 <strong>另存為 PDF</strong>、紙張 <strong>A4</strong>、邊界 <strong>無</strong>、勾選 <strong>背景圖形</strong>。</p>
     `;
     el.modalBackdrop.classList.remove('hidden');
   }
@@ -766,6 +1080,29 @@
       state.status = btn.dataset.status;
       renderCatalogGrid();
     });
+  });
+
+  el.btnToggleLearned.addEventListener('click', () => {
+    if (state.activeMapId) setItemProgress(state.activeMapId, 'learned');
+  });
+
+  el.btnToggleReview.addEventListener('click', () => {
+    if (state.activeMapId) setItemProgress(state.activeMapId, 'review');
+  });
+
+  el.btnToggleHighlight.addEventListener('click', () => {
+    state.highlightEnabled = !state.highlightEnabled;
+    el.btnToggleHighlight.classList.toggle('active-chip', state.highlightEnabled);
+    el.btnToggleHighlight.textContent = state.highlightEnabled ? '✨ 考點高亮：開' : '✨ 考點高亮：關';
+    if (state.activeMapId) openReader(state.activeMapId);
+  });
+
+  el.btnToggleQuiz.addEventListener('click', () => {
+    const isHidden = el.quizPanel.classList.toggle('hidden');
+    el.btnToggleQuiz.textContent = isHidden ? '📝 隨堂小測驗' : '📝 收合測驗';
+    if (!isHidden) {
+      el.quizPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   });
 
   el.btnPrevMap.addEventListener('click', () => {

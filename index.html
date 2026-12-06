@@ -17,7 +17,7 @@
         <span class="brand-badge">A1–C2</span>
         <div>
           <h1 class="brand-title">英文不繞路 · 英文心智圖系統</h1>
-          <p class="brand-sub">一張圖一個主題｜CEFR 310 張 × 國高中 55 張 × GEPT／劍橋 40 張（共 405 張）</p>
+          <p class="brand-sub">一張圖一個主題｜CEFR 310 張 × 國高中 63 張 × GEPT／劍橋 40 張（共 413 張）</p>
         </div>
       </div>
 
@@ -48,8 +48,8 @@
         <button type="button" class="collection-tab" data-collection="tw55">
           <span class="col-icon">🎯</span>
           <div>
-            <div class="col-title">台灣國高中 55 張文法特輯</div>
-            <div class="col-sub">8 大模組｜段考・會考・學測必考＋螢光標註</div>
+            <div class="col-title">台灣國高中 63 張文法特輯</div>
+            <div class="col-sub">9 大模組｜段考・會考・學測＋8 大魔鬼考點</div>
           </div>
         </button>
         <button type="button" class="collection-tab" data-collection="exam40">
@@ -80,9 +80,10 @@
         <div class="filter-group" id="categoryFilters"></div>
 
         <div class="status-toggle" id="statusToggle">
-          <button type="button" class="toggle-btn active" data-status="all">全部目錄</button>
-          <button type="button" class="toggle-btn" data-status="ready">已完成心智圖</button>
-          <button type="button" class="toggle-btn" data-status="planned">待擴充</button>
+          <button type="button" class="toggle-btn active" data-status="all">全部</button>
+          <button type="button" class="toggle-btn" data-status="review">⭐ 待複習</button>
+          <button type="button" class="toggle-btn" data-status="learned">✅ 已學會</button>
+          <button type="button" class="toggle-btn" data-status="unseen">未學習</button>
         </div>
       </div>
 
@@ -103,6 +104,12 @@
           <button class="btn btn-secondary" id="btnNextMap" type="button">下一張 →</button>
         </div>
         <div class="reader-actions">
+          <div class="study-controls">
+            <button class="btn btn-secondary" id="btnToggleLearned" type="button">✅ 標記已學會</button>
+            <button class="btn btn-secondary" id="btnToggleReview" type="button">⭐ 待複習</button>
+            <button class="btn btn-secondary active-chip" id="btnToggleHighlight" type="button" title="開關例句文法考點黃色螢光標註">✨ 考點高亮：開</button>
+            <button class="btn btn-secondary" id="btnToggleQuiz" type="button">📝 隨堂小測驗</button>
+          </div>
           <div class="tts-controls" title="英文發音朗讀設定">
             <select id="ttsAccent" class="tts-select" aria-label="發音口音">
               <option value="en-US">美式發音 (US)</option>
@@ -113,13 +120,19 @@
               <option value="0.95" selected>1.0x 正常</option>
               <option value="1.15">1.15x 稍快</option>
             </select>
-            <button class="btn btn-secondary" id="btnSpeakAll" type="button">🔊 朗讀本頁例句</button>
+            <button class="btn btn-secondary" id="btnSpeakAll" type="button">🔊 朗讀本頁</button>
           </div>
           <button class="btn btn-primary" id="btnPrintSingle" type="button">列印此張 A4 PDF</button>
         </div>
       </div>
 
       <div class="sheet-stage" id="singleSheetStage"></div>
+
+      <!-- 隨堂小測驗面板（列印時隱藏） -->
+      <div class="quiz-panel hidden no-print" id="quizPanel"></div>
+
+      <!-- 跨館相關主題延伸閱讀（列印時隱藏） -->
+      <div class="related-panel no-print" id="relatedPanel"></div>
     </section>
   </main>
 
@@ -151,6 +164,7 @@
   <script src="data/maps-tw-2.js"></script>
   <script src="data/maps-tw-3.js"></script>
   <script src="data/maps-tw-4.js"></script>
+  <script src="data/maps-tw-5.js"></script>
   <!-- GEPT 全民英檢 × 劍橋主流英檢實戰館（40 張） -->
   <script src="data/exam-catalog.js"></script>
   <script src="data/maps-exam-1.js"></script>

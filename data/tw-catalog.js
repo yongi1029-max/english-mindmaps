@@ -92,6 +92,16 @@ window.TW_MODULES = {
     colorLight: '#EBF8FF',
     colorBorder: '#90CDF4',
     summary: '英文作文三段式架構、高分轉折詞、看圖寫作與主題句、會考・學測文法題解題 5 步驟。'
+  },
+  M9: {
+    code: 'M9',
+    name: '模組 9・高頻魔鬼考點',
+    enName: 'High-Frequency Traps',
+    stage: '魔鬼考點專題',
+    color: '#9B1C1C',
+    colorLight: '#FEF2F2',
+    colorBorder: '#FECACA',
+    summary: '台灣會考、學測、GEPT 與劍橋最愛考的 8 大細項盲點：it/that/as 總整理、易混介系詞、部分否定、授與連綴動詞、複合關代與時態例外。'
   }
 };
 
@@ -168,7 +178,17 @@ window.TW_MINDMAP_DATA = window.TW_MINDMAP_DATA || {};
     ['TW-52', 'M8', '寫作與考試整理', '英文作文三段式：開頭・主體・結尾', '3-Part Essay Structure'],
     ['TW-53', 'M8', '寫作與考試整理', '轉折詞與連接詞', 'Transitions & Linkers'],
     ['TW-54', 'M8', '寫作與考試整理', '看圖寫作與主題句', 'Picture Writing & Topic Sentences'],
-    ['TW-55', 'M8', '寫作與考試整理', '會考・學測文法題解題 5 步驟', '5-Step Grammar Exam Strategy']
+    ['TW-55', 'M8', '寫作與考試整理', '會考・學測文法題解題 5 步驟', '5-Step Grammar Exam Strategy'],
+
+    // 模組 9｜高頻魔鬼考點（8 張）
+    ['TW-56', 'M9', '魔鬼考點專題', 'it 的七大句型總整理（虛主詞・虛受詞・強調句）', '7 Uses of "it"'],
+    ['TW-57', 'M9', '魔鬼考點專題', 'that 的七大用法與「絕不能省略」規則', '7 Uses of "that"'],
+    ['TW-58', 'M9', '魔鬼考點專題', 'as 的六大詞性與高頻句型（時間・原因・讓步倒裝）', '6 Uses of "as"'],
+    ['TW-59', 'M9', '魔鬼考點專題', '高頻易混介系詞對照（in/on time・by/until・of/from）', 'Confusing Prepositions'],
+    ['TW-60', 'M9', '魔鬼考點專題', '部分否定 vs. 全部否定（not all / none / hardly）', 'Partial vs Full Negation'],
+    ['TW-61', 'M9', '魔鬼考點專題', '連綴動詞與授與動詞 to / for 精準分類', 'Linking & Dative Verbs'],
+    ['TW-62', 'M9', '魔鬼考點專題', '複合關代（whatever / whoever）vs. no matter 讓步子句', '-ever vs no matter'],
+    ['TW-63', 'M9', '魔鬼考點專題', '動詞時態一致與例外（客觀真理・現在代未來）', 'Sequence of Tenses']
   ];
 
   window.TW_CATALOG = raw.map((item, idx) => ({
