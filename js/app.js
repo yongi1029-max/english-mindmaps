@@ -110,6 +110,7 @@
 
   const el = {
     brandHome: document.getElementById('brandHome'),
+    progressPill: document.getElementById('progressPill'),
     progressText: document.getElementById('progressText'),
     btnGuide: document.getElementById('btnGuide'),
     btnOfficialDownloads: document.getElementById('btnOfficialDownloads'),
@@ -1551,6 +1552,128 @@
     });
   }
 
+  // 學習進度總覽儀表板 Modal
+  function openProgressDashboard() {
+    const allCols = Object.values(COLLECTIONS);
+    const totalAll = allCols.reduce((s, c) => s + c.catalog.length, 0);
+    const learnedAll = Object.values(state.progress).filter((v) => v === 'learned').length;
+    const reviewAll = Object.values(state.progress).filter((v) => v === 'review').length;
+    const wrongAll = state.wrongBook.length;
+    const seenAll = window.EXAM_GENERATOR ? window.EXAM_GENERATOR.getSeenCount() : 0;
+    const overallPct = totalAll ? Math.round((learnedAll / totalAll) * 100) : 0;
+
+    const renderGroupBars = (col) =>
+      Object.values(col.groups)
+        .map((g) => {
+          const items = col.catalog.filter((c) => c.level === g.code);
+          const done = items.filter((c) => state.progress[c.id] === 'learned').length;
+          const pct = items.length ? Math.round((done / items.length) * 100) : 0;
+          const label = col.key === 'cefr' ? `${g.code} ${g.name}` : g.name;
+          return `
+            <div class="dash-bar-row">
+              <div class="dash-bar-meta">
+                <span>${escapeHtml(label)}</span>
+                <span>${done} / ${items.length} 張 (${pct}%)</span>
+              </div>
+              <div class="dash-bar-track">
+                <div class="dash-bar-fill" style="width:${pct}%;background:${g.color};"></div>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+    el.modalTitle.textContent = '📊 個人學習進度儀表板';
+    el.modalBody.innerHTML = `
+      <div class="dash-kpi-grid">
+        <div class="dash-kpi">
+          <div class="dash-kpi-label">✅ 全站總完成度</div>
+          <div class="dash-kpi-val" style="color:#15803d;">${learnedAll} / ${totalAll} <span style="font-size:13px;">(${overallPct}%)</span></div>
+        </div>
+        <div class="dash-kpi">
+          <div class="dash-kpi-label">⭐ 待複習心智圖</div>
+          <div class="dash-kpi-val" style="color:#b45309;">${reviewAll} 張</div>
+        </div>
+        <div class="dash-kpi">
+          <div class="dash-kpi-label">🔥 錯題本累積</div>
+          <div class="dash-kpi-val" style="color:#b91c1c;">${wrongAll} 題</div>
+        </div>
+        <div class="dash-kpi">
+          <div class="dash-kpi-label">🏆 已刷不重複考題</div>
+          <div class="dash-kpi-val" style="color:#4338ca;">${seenAll} 題</div>
+        </div>
+      </div>
+
+      <div class="dash-section-title">📚 CEFR 分級館（A1–C2 · 310 張）</div>
+      <div class="dash-bar-list">${renderGroupBars(COLLECTIONS.cefr)}</div>
+
+      <div class="dash-section-title">🎯 台灣國高中特輯（9 大模組 · 63 張）</div>
+      <div class="dash-bar-list">${renderGroupBars(COLLECTIONS.tw55)}</div>
+
+      <div class="dash-section-title">🏆 GEPT × 劍橋英檢館（5 大模組 · 40 張）</div>
+      <div class="dash-bar-list">${renderGroupBars(COLLECTIONS.exam40)}</div>
+
+      <div class="dash-actions">
+        <button type="button" class="btn btn-secondary" id="btnDashExport">💾 匯出進度備份 (JSON)</button>
+        <button type="button" class="btn btn-secondary" id="btnDashImport">📂 匯入還原進度</button>
+        <input type="file" id="dashImportFile" accept="application/json" class="hidden" />
+      </div>
+    `;
+
+    const exportBtn = document.getElementById('btnDashExport');
+    const importBtn = document.getElementById('btnDashImport');
+    const importInput = document.getElementById('dashImportFile');
+
+    if (exportBtn) {
+      exportBtn.addEventListener('click', () => {
+        const payload = {
+          exportedAt: new Date().toISOString(),
+          progress: state.progress,
+          wrongBook: state.wrongBook
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `english-mindmaps-progress-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+    }
+
+    if (importBtn && importInput) {
+      importBtn.addEventListener('click', () => importInput.click());
+      importInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result || '{}'));
+            if (parsed.progress && typeof parsed.progress === 'object') {
+              state.progress = parsed.progress;
+              saveProgress(state.progress);
+            }
+            if (Array.isArray(parsed.wrongBook)) {
+              state.wrongBook = parsed.wrongBook;
+              saveWrongBook(state.wrongBook);
+            }
+            updateProgress();
+            renderLevelBanner();
+            renderCatalogGrid();
+            openProgressDashboard();
+            alert('✅ 學習進度與錯題本已成功還原！');
+          } catch (err) {
+            alert('❌ 檔案格式不正確，請選擇本系統匯出的 JSON 備份檔。');
+          }
+        };
+        reader.readAsText(file);
+      });
+    }
+
+    el.modalBackdrop.classList.remove('hidden');
+  }
+
   // 擴充指南 Modal
   function openGuideModal() {
     el.modalTitle.textContent = '系統使用與學習攻略（413 張三館旗艦版）';
@@ -1581,6 +1704,7 @@
   });
 
   el.brandHome.addEventListener('click', backToCatalog);
+  if (el.progressPill) el.progressPill.addEventListener('click', openProgressDashboard);
   el.btnBackCatalog.addEventListener('click', backToCatalog);
   el.btnBackFromMock.addEventListener('click', backToCatalog);
   if (el.btnOfficialDownloads) el.btnOfficialDownloads.addEventListener('click', openOfficialDownloads);

@@ -99,6 +99,23 @@ body {
   font-size: 13px;
   font-weight: 600;
   color: #334155;
+  font-family: inherit;
+}
+
+.progress-pill-btn {
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.progress-pill-btn:hover {
+  background: #e2e8f0;
+  border-color: #94a3b8;
+  transform: translateY(-1px);
+}
+
+.progress-arrow {
+  font-size: 13px;
+  line-height: 1;
 }
 
 .progress-dot {
@@ -1394,6 +1411,81 @@ mark.hl {
 
 .official-link:hover {
   text-decoration: underline;
+}
+
+/* ================= 學習進度儀表板 Modal ================= */
+.dash-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.dash-kpi {
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 11px 13px;
+}
+
+.dash-kpi-label {
+  font-size: 11.5px;
+  color: #64748b;
+  font-weight: 700;
+}
+
+.dash-kpi-val {
+  font-size: 20px;
+  font-weight: 900;
+  color: #0f172a;
+  margin-top: 2px;
+}
+
+.dash-section-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #0f172a;
+  margin-top: 6px;
+}
+
+.dash-bar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dash-bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dash-bar-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+}
+
+.dash-bar-track {
+  height: 9px;
+  background: #e2e8f0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.dash-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.dash-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px dashed #e2e8f0;
 }
 
 /* ================= 跨館相關主題延伸閱讀 ================= */

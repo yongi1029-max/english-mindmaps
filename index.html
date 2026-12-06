@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=20261206-2" />
+  <link rel="stylesheet" href="css/styles.css?v=20261206-3" />
 </head>
 <body>
   <!-- 頂部導覽列（列印時隱藏） -->
@@ -22,10 +22,11 @@
       </div>
 
       <div class="header-actions">
-        <div class="progress-pill" id="progressPill">
+        <button class="progress-pill progress-pill-btn" id="progressPill" type="button" title="點擊查看完整學習進度儀表板">
           <span class="progress-dot"></span>
-          <span id="progressText">已完成 0 / 310 張</span>
-        </div>
+          <span id="progressText">已學會 0 / 413 張</span>
+          <span class="progress-arrow">📊</span>
+        </button>
         <button class="btn btn-secondary" id="btnGuide" type="button">擴充指南</button>
         <button class="btn btn-secondary" id="btnOfficialDownloads" type="button">📚 官方考古題</button>
         <button class="btn btn-danger-soft" id="btnWrongBook" type="button">🔥 錯題本 (0)</button>
@@ -232,7 +233,7 @@
   <script src="data/exam-catalog.js"></script>
   <script src="data/maps-exam-1.js"></script>
   <script src="data/maps-exam-2.js"></script>
-  <script src="js/exam-generator.js?v=20261206-2"></script>
-  <script src="js/app.js?v=20261206-2"></script>
+  <script src="js/exam-generator.js?v=20261206-3"></script>
+  <script src="js/app.js?v=20261206-3"></script>
 </body>
 </html>
