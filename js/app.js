@@ -27,6 +27,16 @@
       categories: ['全部', '國中基礎', '國中後段～高中', '寫作與考試整理'],
       bannerTitle: '台灣國高中 55 張圖解文法地圖（8 大模組）',
       bannerDesc: '專為台灣國一至高三段考、會考、學測整理：採用台灣課本文法名詞、奶油點陣紙感、黃色螢光筆考點標註、常見錯誤與考試小撇步。'
+    },
+    exam40: {
+      key: 'exam40',
+      name: 'GEPT × 劍橋英檢實戰館',
+      groups: window.EXAM_MODULES || {},
+      catalog: window.EXAM_CATALOG || [],
+      data: window.EXAM_MINDMAP_DATA || {},
+      categories: ['全部', '聽力與口說', '閱讀與文法', '寫作實戰', '語用與文法', '兒童與基礎'],
+      bannerTitle: 'GEPT 全民英檢 × 劍橋主流英檢實戰館（40 張）',
+      bannerDesc: '涵蓋 GEPT 初級～高級，以及劍橋 YLE / KET / PET / FCE / CAE / CPE 的聽、說、讀、寫與 Use of English 實戰解題策略、必考句型與評分加分撇步。'
     }
   };
 
@@ -91,10 +101,9 @@
   }
 
   function updateProgress() {
-    const totalAll = COLLECTIONS.cefr.catalog.length + COLLECTIONS.tw55.catalog.length;
-    const readyAll =
-      getReadyCatalogItems(COLLECTIONS.cefr).length +
-      getReadyCatalogItems(COLLECTIONS.tw55).length;
+    const allCols = Object.values(COLLECTIONS);
+    const totalAll = allCols.reduce((sum, c) => sum + c.catalog.length, 0);
+    const readyAll = allCols.reduce((sum, c) => sum + getReadyCatalogItems(c).length, 0);
     el.progressText.textContent = `全站已完成 ${readyAll} / ${totalAll} 張`;
   }
 
@@ -123,12 +132,15 @@
     const col = getActiveCollection();
     const allCount = col.catalog.length;
     const isTw = col.key === 'tw55';
+    const isExam = col.key === 'exam40';
+    const allColor = isTw ? '#92400e' : isExam ? '#4338ca' : '#0f172a';
+    const allLabel = isTw ? '全部模組' : isExam ? '全部檢定' : '全部程度';
 
     const tabs = [
-      { code: 'ALL', label: isTw ? '全部模組' : '全部程度', count: allCount, color: isTw ? '#92400e' : '#0f172a' },
+      { code: 'ALL', label: allLabel, count: allCount, color: allColor },
       ...Object.values(col.groups).map((g) => ({
         code: g.code,
-        label: isTw ? g.name : `${g.code} ${g.name}`,
+        label: isTw || isExam ? g.name : `${g.code} ${g.name}`,
         count: col.catalog.filter((c) => c.level === g.code).length,
         color: g.color
       }))
@@ -162,10 +174,11 @@
   function renderLevelBanner() {
     const col = getActiveCollection();
     const isTw = col.key === 'tw55';
+    const isExam = col.key === 'exam40';
 
     if (state.level === 'ALL') {
       const readyCount = getReadyCatalogItems(col).length;
-      el.levelBanner.style.borderLeftColor = isTw ? '#c05621' : '#0f172a';
+      el.levelBanner.style.borderLeftColor = isTw ? '#c05621' : isExam ? '#4f46e5' : '#0f172a';
       el.levelBanner.innerHTML = `
         <div>
           <h2>${col.bannerTitle}</h2>
@@ -180,7 +193,7 @@
     const items = col.catalog.filter((c) => c.level === g.code);
     const readyCount = items.filter((c) => Boolean(col.data[c.id])).length;
     el.levelBanner.style.borderLeftColor = g.color;
-    const titleText = isTw
+    const titleText = isTw || isExam
       ? `${g.name} · ${g.enName}（${items.length} 張）— ${g.stage}`
       : `${g.code} · ${g.name}（${items.length} 張）— ${g.approx}`;
 
@@ -253,8 +266,10 @@
       state.level === 'ALL'
         ? isTw
           ? ' 55 張特輯'
+          : col.key === 'exam40'
+          ? '英檢 40 張'
           : '目前篩選'
-        : ` ${isTw ? col.groups[state.level].name : state.level} `;
+        : ` ${isTw || col.key === 'exam40' ? col.groups[state.level].name : state.level} `;
     el.btnPrintFiltered.textContent = `列印${scopeLabel.trim()} (${readyInView} 張 PDF)`;
     el.btnPrintFiltered.disabled = readyInView === 0;
 
@@ -320,6 +335,7 @@
   function buildA4SheetElement(catalogItem, mapData, colKey) {
     const col = COLLECTIONS[colKey || state.collection];
     const isTw = col.key === 'tw55';
+    const isExam = col.key === 'exam40';
     const g = col.groups[catalogItem.level];
     const branches = mapData.branches || [];
     const half = Math.ceil(branches.length / 2);
@@ -327,7 +343,7 @@
     const rightBranches = branches.slice(half);
 
     const sheet = document.createElement('section');
-    sheet.className = isTw ? 'a4-sheet theme-tw' : 'a4-sheet';
+    sheet.className = isTw ? 'a4-sheet theme-tw' : isExam ? 'a4-sheet theme-exam' : 'a4-sheet';
     sheet.style.setProperty('--lvl-color', g.color);
     sheet.style.setProperty('--lvl-light', g.colorLight);
     sheet.style.setProperty('--lvl-border', g.colorBorder);
@@ -383,23 +399,25 @@
       `;
     }
 
-    // 選配：考試小撇步（台灣國高中特輯專屬）
+    // 選配：考試小撇步（台灣特輯與英檢館專屬）
     const examTipHtml = mapData.examTip
       ? `
         <div class="exam-tip-box">
-          <span class="exam-tip-pill">💡 考試小撇步</span>
+          <span class="exam-tip-pill">${isExam ? '🏆 評分官加分撇步' : '💡 考試小撇步'}</span>
           <span>${renderHighlightedHtml(mapData.examTip)}</span>
         </div>
       `
       : '';
 
-    const badgeText = isTw ? `圖 ${String(catalogItem.index).padStart(2, '0')}` : g.code;
-    const metaLine = isTw
+    const badgeText = isTw ? `圖 ${String(catalogItem.index).padStart(2, '0')}` : isExam ? catalogItem.id : g.code;
+    const metaLine = isTw || isExam
       ? `${g.name} · ${g.enName} · ${catalogItem.category}`
       : `${catalogItem.category} · ${catalogItem.id} · ${g.name}`;
-    const brandText = isTw ? '一頁懂英文 · 台灣特輯' : '英文不繞路';
+    const brandText = isTw ? '一頁懂英文 · 台灣特輯' : isExam ? 'GEPT × 劍橋實戰館' : '英文不繞路';
     const footerLeft = isTw
       ? `台灣國高中 55 張圖解文法地圖 · ${g.name}（${g.stage}）`
+      : isExam
+      ? `GEPT × 劍橋英檢實戰館 · ${g.name}（${g.enName}）`
       : `英文不繞路 · CEFR ${g.code}（${g.approx}）`;
     const footerRight = `${catalogItem.id} · 第 ${catalogItem.index} / ${col.catalog.length} 張`;
 

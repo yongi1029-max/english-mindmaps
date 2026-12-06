@@ -155,10 +155,10 @@ body {
   padding: 24px 24px 60px;
 }
 
-/* 雙館切換器 */
+/* 三館切換器 */
 .collection-switcher {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   margin-bottom: 16px;
 }
@@ -195,6 +195,11 @@ body {
   background: linear-gradient(135deg, #92400e, #c05621);
 }
 
+.collection-tab[data-collection="exam40"].active {
+  border-color: #4338ca;
+  background: linear-gradient(135deg, #312e81, #6d28d9);
+}
+
 .col-icon {
   font-size: 24px;
   line-height: 1;
@@ -211,7 +216,7 @@ body {
   margin-top: 2px;
 }
 
-@media (max-width: 680px) {
+@media (max-width: 900px) {
   .collection-switcher {
     grid-template-columns: 1fr;
   }
@@ -894,6 +899,12 @@ body {
 .a4-sheet.theme-tw {
   background-color: #fffdf7;
   background-image: radial-gradient(#dfd9c8 0.85px, transparent 0.85px);
+  background-size: 14px 14px;
+}
+
+.a4-sheet.theme-exam {
+  background-color: #fafbff;
+  background-image: radial-gradient(#d8def0 0.85px, transparent 0.85px);
   background-size: 14px 14px;
 }
 
