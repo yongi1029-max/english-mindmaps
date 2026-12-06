@@ -657,8 +657,8 @@
     };
   }
 
-  // 從例句生成「文法考點挖空克漏字」題
-  function makeClozeQuestion(mapData, catalogItem) {
+  // 從例句生成多題不重複的「文法考點挖空克漏字」
+  function makeClozeQuestions(mapData, catalogItem, maxCount) {
     const candidates = [];
     const poolTokens = new Set();
     const autoKw = extractAutoKeywords(catalogItem || {}, mapData);
@@ -693,39 +693,49 @@
       });
     });
 
-    if (!candidates.length) return null;
-    const picked = candidates[Math.floor(Math.random() * candidates.length)];
-    const ansLower = picked.ans.toLowerCase();
+    if (!candidates.length) return [];
+    const pickedList = shuffle(candidates).slice(0, maxCount || 2);
+    const out = [];
 
-    // 優先從本張心智圖的關鍵字池挑干擾選項，不足再從文法字庫補齊
-    const localPool = Array.from(poolTokens).filter(
-      (t) => t.toLowerCase() !== ansLower && t.length <= 28
-    );
-    const fallbackPool = GRAMMAR_DISTRACTORS.filter(
-      (t) => t.toLowerCase() !== ansLower && !localPool.some((l) => l.toLowerCase() === t.toLowerCase())
-    );
-    const distractors = [...shuffle(localPool), ...shuffle(fallbackPool)].slice(0, 3);
-    if (distractors.length < 3) return null;
+    for (const picked of pickedList) {
+      const ansLower = picked.ans.toLowerCase();
+      const localPool = Array.from(poolTokens).filter(
+        (t) => t.toLowerCase() !== ansLower && t.length <= 28
+      );
+      const fallbackPool = GRAMMAR_DISTRACTORS.filter(
+        (t) => t.toLowerCase() !== ansLower && !localPool.some((l) => l.toLowerCase() === t.toLowerCase())
+      );
+      const distractors = [...shuffle(localPool), ...shuffle(fallbackPool)].slice(0, 3);
+      if (distractors.length < 3) continue;
 
-    const opts = shuffle([
-      { text: picked.ans, ok: true },
-      ...distractors.map((d) => ({ text: d, ok: false }))
-    ]);
+      const opts = shuffle([
+        { text: picked.ans, ok: true },
+        ...distractors.map((d) => ({ text: d, ok: false }))
+      ]);
 
-    return {
-      q: `【考點克漏字】請選出最適合填入空格的字詞：「${picked.blanked}」（中文：${picked.zh}）`,
-      options: opts.map((o) => o.text),
-      answer: opts.findIndex((o) => o.ok),
-      explain: `正確答案為「${picked.ans}」。完整句：${picked.blanked.replace('______', picked.ans)}（對應重點：【${picked.branchTitle}】）。`
-    };
+      out.push({
+        q: `【考點克漏字】請選出最適合填入空格的字詞：「${picked.blanked}」（中文：${picked.zh}）`,
+        options: opts.map((o) => o.text),
+        answer: opts.findIndex((o) => o.ok),
+        explain: `正確答案為「${picked.ans}」。完整句：${picked.blanked.replace('______', picked.ans)}（對應重點：【${picked.branchTitle}】）。`
+      });
+    }
+
+    return out;
   }
 
   function buildQuestionsForMap(mapData, catalogItem, forceDynamic) {
-    if (!forceDynamic && Array.isArray(mapData.quiz) && mapData.quiz.length >= 2) {
-      return shuffle(mapData.quiz).slice(0, 3).map(shuffleQuestionOptions);
+    const TARGET_COUNT = 5;
+    const questions = [];
+
+    // 若有手寫精選仿真題且非強制動態模式，先放入並隨機打亂選項，再以動態題補足至 5 題
+    if (!forceDynamic && Array.isArray(mapData.quiz) && mapData.quiz.length) {
+      shuffle(mapData.quiz)
+        .slice(0, TARGET_COUNT)
+        .map(shuffleQuestionOptions)
+        .forEach((q) => questions.push(q));
     }
 
-    const questions = [];
     const allExamples = [];
     (mapData.branches || []).forEach((b) => {
       (b.examples || []).forEach((ex) => {
@@ -733,12 +743,14 @@
       });
     });
 
-    // 題目 1：優先生成「考點挖空克漏字」
-    const clozeQ = makeClozeQuestion(mapData, catalogItem);
-    if (clozeQ) questions.push(clozeQ);
+    // 考點挖空克漏字（最多補 2 題）
+    const clozeNeed = Math.min(2, TARGET_COUNT - questions.length);
+    if (clozeNeed > 0) {
+      makeClozeQuestions(mapData, catalogItem, clozeNeed).forEach((q) => questions.push(q));
+    }
 
-    // 題目 2：常見錯誤排雷題
-    if (mapData.mistake && mapData.mistake.wrong && mapData.mistake.right) {
+    // 常見錯誤排雷題（若尚未滿 5 題）
+    if (questions.length < TARGET_COUNT && mapData.mistake && mapData.mistake.wrong && mapData.mistake.right) {
       const correctStr = stripMarks(mapData.mistake.right);
       const wrongStr = stripMarks(mapData.mistake.wrong);
       const distractors = shuffle(
@@ -759,10 +771,10 @@
       });
     }
 
-    // 補滿至 3 題：考點歸類或語意配對
+    // 補滿至 5 題：交替出「考點歸類」與「語意配對」
     const picked = shuffle(allExamples);
     for (const target of picked) {
-      if (questions.length >= 3) break;
+      if (questions.length >= TARGET_COUNT) break;
       const otherBranches = shuffle(
         (mapData.branches || []).map((b) => b.title).filter((t) => t !== target.branchTitle)
       ).slice(0, 3);
@@ -796,7 +808,7 @@
       }
     }
 
-    return questions.slice(0, 3);
+    return questions.slice(0, TARGET_COUNT);
   }
 
   function renderInteractiveQuizInto(containerEl, questions, options) {
@@ -1230,7 +1242,7 @@
         <li><strong>🎯 台灣國高中 63 張文法特輯</strong>：9 大模組（含最新 8 大高頻魔鬼考點），搭配奶油點陣紙感與考試小撇步。</li>
         <li><strong>🏆 GEPT × 劍橋英檢實戰館（40 張）</strong>：涵蓋 GEPT 初～高級與劍橋 YLE / KET / PET / FCE / CAE / CPE 實戰策略。</li>
       </ul>
-      <p><strong>進階學習工具：</strong>每張皆支援 <strong>✅ 已學會 / ⭐ 待複習</strong>（自動儲存於本機瀏覽器）、<strong>📝 3 題即時隨堂小測驗</strong>、<strong>✨ 考點黃色螢光高亮</strong>、<strong>🔊 美式／英式朗讀</strong> 與 <strong>🔗 跨館延伸閱讀</strong>。</p>
+      <p><strong>進階學習工具：</strong>每張皆支援 <strong>✅ 已學會 / ⭐ 待複習</strong>（自動儲存於本機瀏覽器）、<strong>📝 5 題即時隨堂小測驗</strong>、<strong>🎲 10 題隨機模擬考</strong>、<strong>✨ 考點黃色螢光高亮</strong>、<strong>🔊 美式／英式朗讀</strong> 與 <strong>🔗 跨館延伸閱讀</strong>。</p>
       <p><strong>列印 A4 PDF 技巧：</strong>點選列印 → 目的地選 <strong>另存為 PDF</strong>、紙張 <strong>A4</strong>、邊界 <strong>無</strong>、勾選 <strong>背景圖形</strong>。</p>
     `;
     el.modalBackdrop.classList.remove('hidden');
