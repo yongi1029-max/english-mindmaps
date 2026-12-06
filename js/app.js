@@ -91,9 +91,15 @@
     brandHome: document.getElementById('brandHome'),
     progressText: document.getElementById('progressText'),
     btnGuide: document.getElementById('btnGuide'),
+    btnMockExam: document.getElementById('btnMockExam'),
     btnPrintFiltered: document.getElementById('btnPrintFiltered'),
     collectionSwitcher: document.getElementById('collectionSwitcher'),
     catalogView: document.getElementById('catalogView'),
+    mockExamView: document.getElementById('mockExamView'),
+    mockExamTitle: document.getElementById('mockExamTitle'),
+    mockExamPanel: document.getElementById('mockExamPanel'),
+    btnBackFromMock: document.getElementById('btnBackFromMock'),
+    btnNewMockExam: document.getElementById('btnNewMockExam'),
     readerView: document.getElementById('readerView'),
     levelTabs: document.getElementById('levelTabs'),
     levelBanner: document.getElementById('levelBanner'),
@@ -331,6 +337,9 @@
         : ` ${isTw || col.key === 'exam40' ? col.groups[state.level].name : state.level} `;
     el.btnPrintFiltered.textContent = `列印${scopeLabel.trim()} (${readyInView} 張 PDF)`;
     el.btnPrintFiltered.disabled = readyInView === 0;
+    const mockCount = Math.min(10, readyInView);
+    el.btnMockExam.textContent = `🎲 ${scopeLabel.trim()}模擬考 (${mockCount} 題)`;
+    el.btnMockExam.disabled = readyInView === 0;
 
     if (items.length === 0) {
       el.catalogGrid.innerHTML = `
@@ -616,8 +625,15 @@
   }
 
   // =========================================================================
-  // 隨堂小測驗引擎（支援手寫 quiz 題庫 ＋ 全站 413 張智慧動態出題）
+  // 隨堂小測驗 ＋ 文法考點挖空克漏字 ＋ 10 題隨機模擬考引擎
   // =========================================================================
+  const GRAMMAR_DISTRACTORS = [
+    'since', 'for', 'during', 'while', 'although', 'unless', 'despite', 'because',
+    'must', 'should', 'would', 'might', 'have to', 'used to', 'which', 'who',
+    'where', 'when', 'whose', 'that', 'what', 'however', 'therefore', 'moreover',
+    'in', 'on', 'at', 'by', 'until', 'with', 'from', 'to', 'has', 'had', 'was', 'were'
+  ];
+
   function stripMarks(s) {
     return String(s || '').replace(/==(.+?)==/g, '$1').trim();
   }
@@ -631,9 +647,82 @@
     return a;
   }
 
-  function buildQuestionsForMap(mapData) {
-    if (Array.isArray(mapData.quiz) && mapData.quiz.length >= 2) {
-      return mapData.quiz.slice(0, 3);
+  function shuffleQuestionOptions(q) {
+    const tagged = q.options.map((text, idx) => ({ text, ok: idx === q.answer }));
+    const mixed = shuffle(tagged);
+    return {
+      ...q,
+      options: mixed.map((m) => m.text),
+      answer: mixed.findIndex((m) => m.ok)
+    };
+  }
+
+  // 從例句生成「文法考點挖空克漏字」題
+  function makeClozeQuestion(mapData, catalogItem) {
+    const candidates = [];
+    const poolTokens = new Set();
+    const autoKw = extractAutoKeywords(catalogItem || {}, mapData);
+    autoKw.forEach((k) => poolTokens.add(k));
+
+    (mapData.branches || []).forEach((b) => {
+      (b.examples || []).forEach((ex) => {
+        const rawEn = String(ex.en || '');
+        const cleanZh = stripMarks(ex.zh);
+        const markMatch = rawEn.match(/==([^=]{2,26})==/);
+        if (markMatch) {
+          const ans = markMatch[1].trim();
+          poolTokens.add(ans);
+          const blanked = rawEn
+            .replace(/==([^=]{2,26})==/, '______')
+            .replace(/==(.+?)==/g, '$1');
+          candidates.push({ blanked, ans, zh: cleanZh, branchTitle: b.title });
+        } else if (autoKw.length) {
+          const cleanEn = stripMarks(rawEn);
+          for (const kw of autoKw) {
+            const re = new RegExp(`\\b(${kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})\\b`, 'i');
+            const m = cleanEn.match(re);
+            if (m) {
+              const ans = m[1];
+              poolTokens.add(ans);
+              const blanked = cleanEn.replace(re, '______');
+              candidates.push({ blanked, ans, zh: cleanZh, branchTitle: b.title });
+              break;
+            }
+          }
+        }
+      });
+    });
+
+    if (!candidates.length) return null;
+    const picked = candidates[Math.floor(Math.random() * candidates.length)];
+    const ansLower = picked.ans.toLowerCase();
+
+    // 優先從本張心智圖的關鍵字池挑干擾選項，不足再從文法字庫補齊
+    const localPool = Array.from(poolTokens).filter(
+      (t) => t.toLowerCase() !== ansLower && t.length <= 28
+    );
+    const fallbackPool = GRAMMAR_DISTRACTORS.filter(
+      (t) => t.toLowerCase() !== ansLower && !localPool.some((l) => l.toLowerCase() === t.toLowerCase())
+    );
+    const distractors = [...shuffle(localPool), ...shuffle(fallbackPool)].slice(0, 3);
+    if (distractors.length < 3) return null;
+
+    const opts = shuffle([
+      { text: picked.ans, ok: true },
+      ...distractors.map((d) => ({ text: d, ok: false }))
+    ]);
+
+    return {
+      q: `【考點克漏字】請選出最適合填入空格的字詞：「${picked.blanked}」（中文：${picked.zh}）`,
+      options: opts.map((o) => o.text),
+      answer: opts.findIndex((o) => o.ok),
+      explain: `正確答案為「${picked.ans}」。完整句：${picked.blanked.replace('______', picked.ans)}（對應重點：【${picked.branchTitle}】）。`
+    };
+  }
+
+  function buildQuestionsForMap(mapData, catalogItem, forceDynamic) {
+    if (!forceDynamic && Array.isArray(mapData.quiz) && mapData.quiz.length >= 2) {
+      return shuffle(mapData.quiz).slice(0, 3).map(shuffleQuestionOptions);
     }
 
     const questions = [];
@@ -644,7 +733,11 @@
       });
     });
 
-    // 題目 1：常見錯誤改錯判斷題（直接取自 mistake）
+    // 題目 1：優先生成「考點挖空克漏字」
+    const clozeQ = makeClozeQuestion(mapData, catalogItem);
+    if (clozeQ) questions.push(clozeQ);
+
+    // 題目 2：常見錯誤排雷題
     if (mapData.mistake && mapData.mistake.wrong && mapData.mistake.right) {
       const correctStr = stripMarks(mapData.mistake.right);
       const wrongStr = stripMarks(mapData.mistake.wrong);
@@ -659,21 +752,22 @@
         ...distractors.map((d) => ({ text: d, ok: false }))
       ]);
       questions.push({
-        q: `【常見錯誤排雷】針對「${mapData.title}」，下列哪一句是正確且道地的修正寫法？`,
+        q: `【常見錯誤排雷】針對「${mapData.title}」，下列哪一句是正確且道地的寫法？`,
         options: opts.map((o) => o.text),
         answer: opts.findIndex((o) => o.ok),
         explain: `正確寫法為「${correctStr}」。${stripMarks(mapData.mistake.why)}`
       });
     }
 
-    // 題目 2 & 3：例句語意與重點分類配對題
-    const picked = shuffle(allExamples).slice(0, 2);
-    picked.forEach((target, idx) => {
+    // 補滿至 3 題：考點歸類或語意配對
+    const picked = shuffle(allExamples);
+    for (const target of picked) {
+      if (questions.length >= 3) break;
       const otherBranches = shuffle(
         (mapData.branches || []).map((b) => b.title).filter((t) => t !== target.branchTitle)
       ).slice(0, 3);
 
-      if (idx === 0 && otherBranches.length >= 2) {
+      if (questions.length % 2 === 0 && otherBranches.length >= 2) {
         const opts = shuffle([
           { text: target.branchTitle, ok: true },
           ...otherBranches.map((t) => ({ text: t, ok: false }))
@@ -688,6 +782,7 @@
         const wrongEns = shuffle(
           allExamples.map((e) => e.en).filter((e) => e !== target.en)
         ).slice(0, 3);
+        if (wrongEns.length < 2) continue;
         const opts = shuffle([
           { text: target.en, ok: true },
           ...wrongEns.map((e) => ({ text: e, ok: false }))
@@ -699,30 +794,35 @@
           explain: `正確對應為「${target.en}」（屬於【${target.branchTitle}】）。`
         });
       }
-    });
+    }
 
-    return questions;
+    return questions.slice(0, 3);
   }
 
-  function renderQuizPanel(mapData) {
-    const questions = buildQuestionsForMap(mapData);
+  function renderInteractiveQuizInto(containerEl, questions, options) {
+    const opts = options || {};
     let answered = 0;
     let correctCount = 0;
 
-    el.quizPanel.innerHTML = `
+    containerEl.innerHTML = `
       <div class="quiz-header">
-        <h3>📝 隨堂小測驗（共 ${questions.length} 題 · 即時批改附詳解）</h3>
-        <div style="display:flex;align-items:center;gap:8px;">
-          <span class="quiz-score" id="quizScore">作答進度：0 / ${questions.length}</span>
-          <button type="button" class="btn btn-secondary" id="btnRetryQuiz">🔄 再測一次</button>
+        <h3>${escapeHtml(opts.heading || `📝 隨堂小測驗（共 ${questions.length} 題 · 即時批改附詳解）`)}</h3>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="quiz-score" data-role="score">作答進度：0 / ${questions.length}</span>
+          ${opts.onRetry ? '<button type="button" class="btn btn-secondary" data-role="retry">🔄 換題再測</button>' : ''}
         </div>
       </div>
-      <div id="quizList">
+      <div>
         ${questions
           .map(
             (q, qi) => `
           <div class="quiz-item" data-qi="${qi}">
-            <div class="quiz-q">${qi + 1}. ${escapeHtml(q.q)}</div>
+            ${
+              q.sourceLabel
+                ? `<div class="quiz-source-bar"><span>出題來源：${escapeHtml(q.sourceLabel)}</span></div>`
+                : ''
+            }
+            <div class="quiz-q">${qi + 1}. ${escapeHtml(q.q).replace(/______/g, '<span class="quiz-blank">______</span>')}</div>
             <div class="quiz-options">
               ${q.options
                 .map(
@@ -734,7 +834,7 @@
                 )
                 .join('')}
             </div>
-            <div class="quiz-explain hidden" id="quizExp-${qi}"></div>
+            <div class="quiz-explain hidden" data-exp="${qi}"></div>
           </div>
         `
           )
@@ -742,12 +842,12 @@
       </div>
     `;
 
-    el.quizPanel.querySelectorAll('.quiz-opt').forEach((btn) => {
+    containerEl.querySelectorAll('.quiz-opt').forEach((btn) => {
       btn.addEventListener('click', () => {
         const qi = Number(btn.dataset.qi);
         const oi = Number(btn.dataset.oi);
         const q = questions[qi];
-        const parent = el.quizPanel.querySelector(`.quiz-item[data-qi="${qi}"]`);
+        const parent = containerEl.querySelector(`.quiz-item[data-qi="${qi}"]`);
         const allBtns = parent.querySelectorAll('.quiz-opt');
         if (allBtns[0].disabled) return;
 
@@ -759,26 +859,114 @@
 
         answered++;
         if (oi === q.answer) correctCount++;
-        const scoreEl = document.getElementById('quizScore');
+        const scoreEl = containerEl.querySelector('[data-role="score"]');
         if (scoreEl) {
+          const pct = Math.round((correctCount / questions.length) * 100);
           scoreEl.textContent =
             answered === questions.length
-              ? `測驗完成：${correctCount} / ${questions.length} 題答對${correctCount === questions.length ? ' 🎉' : ''}`
+              ? `測驗完成：${pct} 分（對 ${correctCount} / ${questions.length} 題）${correctCount === questions.length ? ' 🎉' : ''}`
               : `作答進度：${answered} / ${questions.length}（對 ${correctCount} 題）`;
         }
 
-        const expEl = document.getElementById(`quizExp-${qi}`);
+        const expEl = containerEl.querySelector(`[data-exp="${qi}"]`);
         if (expEl) {
-          expEl.innerHTML = `<strong>${oi === q.answer ? '✅ 答對了！' : '❌ 答錯囉！'}</strong> ${escapeHtml(q.explain)}`;
+          const actionBtns = [];
+          if (q.sourceId) {
+            actionBtns.push(
+              `<button type="button" class="btn-mini" data-review-id="${q.sourceId}">⭐ 加入待複習</button>`
+            );
+            if (opts.allowJump) {
+              actionBtns.push(
+                `<button type="button" class="btn-mini" data-jump-col="${q.sourceCol}" data-jump-id="${q.sourceId}">📖 查看原心智圖</button>`
+              );
+            }
+          }
+          expEl.innerHTML = `
+            <div><strong>${oi === q.answer ? '✅ 答對了！' : '❌ 答錯囉！'}</strong> ${escapeHtml(q.explain)}</div>
+            ${actionBtns.length ? `<div class="quiz-exp-actions">${actionBtns.join('')}</div>` : ''}
+          `;
           expEl.classList.remove('hidden');
+
+          expEl.querySelectorAll('[data-review-id]').forEach((rb) => {
+            rb.addEventListener('click', () => {
+              state.progress[rb.dataset.reviewId] = 'review';
+              saveProgress(state.progress);
+              updateProgress();
+              syncReaderStudyButtons();
+              rb.textContent = '⭐ 已加入待複習';
+              rb.disabled = true;
+            });
+          });
+          expEl.querySelectorAll('[data-jump-id]').forEach((jb) => {
+            jb.addEventListener('click', () => {
+              el.mockExamView.classList.add('hidden');
+              if (jb.dataset.jumpCol && jb.dataset.jumpCol !== state.collection) {
+                switchCollection(jb.dataset.jumpCol, true);
+              }
+              openReader(jb.dataset.jumpId);
+            });
+          });
         }
       });
     });
 
-    const retryBtn = document.getElementById('btnRetryQuiz');
-    if (retryBtn) {
-      retryBtn.addEventListener('click', () => renderQuizPanel(mapData));
+    const retryBtn = containerEl.querySelector('[data-role="retry"]');
+    if (retryBtn && opts.onRetry) {
+      retryBtn.addEventListener('click', opts.onRetry);
     }
+  }
+
+  function renderQuizPanel(mapData, catalogItem, forceDynamic) {
+    const col = getActiveCollection();
+    const questions = buildQuestionsForMap(mapData, catalogItem, forceDynamic).map((q) => ({
+      ...q,
+      sourceId: catalogItem ? catalogItem.id : null,
+      sourceCol: col.key
+    }));
+    renderInteractiveQuizInto(el.quizPanel, questions, {
+      heading: `📝 隨堂小測驗（共 ${questions.length} 題 · 即時批改附詳解）`,
+      onRetry: () => renderQuizPanel(mapData, catalogItem, true)
+    });
+  }
+
+  // 啟動首頁「10 題隨機模擬考」
+  function openMockExam() {
+    stopSpeaking();
+    const col = getActiveCollection();
+    const pool = getFilteredCatalog().filter((i) => Boolean(col.data[i.id]));
+    if (!pool.length) return;
+
+    const pickedItems = shuffle(pool).slice(0, Math.min(10, pool.length));
+    const examQuestions = pickedItems.map((item) => {
+      const mapData = col.data[item.id];
+      // 優先抽克漏字或手寫題，讓綜合考卷變化豐富
+      const qs = buildQuestionsForMap(mapData, item, false);
+      const chosen = qs[Math.floor(Math.random() * qs.length)];
+      return {
+        ...chosen,
+        sourceId: item.id,
+        sourceCol: col.key,
+        sourceLabel: `${item.id} · ${item.title}`
+      };
+    });
+
+    const scopeName =
+      state.level === 'ALL'
+        ? col.name
+        : `${col.shortName}｜${col.groups[state.level].name}`;
+    el.mockExamTitle.textContent = `🎲 ${scopeName} — 隨機模擬考（共 ${examQuestions.length} 題）`;
+
+    el.catalogView.classList.add('hidden');
+    el.readerView.classList.add('hidden');
+    el.mockExamView.classList.remove('hidden');
+
+    renderInteractiveQuizInto(el.mockExamPanel, examQuestions, {
+      heading: `🏆 綜合模擬考卷（涵蓋 ${examQuestions.length} 張不同心智圖）`,
+      allowJump: true,
+      onRetry: openMockExam
+    });
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   // =========================================================================
@@ -985,7 +1173,7 @@
     // 重置並準備隨堂測驗（預設收合，點按鈕展開）
     el.quizPanel.classList.add('hidden');
     el.btnToggleQuiz.textContent = '📝 隨堂小測驗';
-    renderQuizPanel(mapData);
+    renderQuizPanel(mapData, item, false);
 
     // 渲染跨館相關主題
     renderRelatedPanel(item, col.key);
@@ -998,6 +1186,7 @@
     stopSpeaking();
     state.activeMapId = null;
     el.readerView.classList.add('hidden');
+    el.mockExamView.classList.add('hidden');
     el.catalogView.classList.remove('hidden');
     renderLevelTabs();
     renderLevelBanner();
@@ -1062,6 +1251,9 @@
 
   el.brandHome.addEventListener('click', backToCatalog);
   el.btnBackCatalog.addEventListener('click', backToCatalog);
+  el.btnBackFromMock.addEventListener('click', backToCatalog);
+  el.btnMockExam.addEventListener('click', openMockExam);
+  el.btnNewMockExam.addEventListener('click', openMockExam);
   el.btnGuide.addEventListener('click', openGuideModal);
   el.modalClose.addEventListener('click', () => el.modalBackdrop.classList.add('hidden'));
   el.modalBackdrop.addEventListener('click', (e) => {

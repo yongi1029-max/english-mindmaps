@@ -27,6 +27,7 @@
           <span id="progressText">已完成 0 / 310 張</span>
         </div>
         <button class="btn btn-secondary" id="btnGuide" type="button">擴充指南</button>
+        <button class="btn btn-accent" id="btnMockExam" type="button">🎲 隨機模擬考 (10 題)</button>
         <button class="btn btn-primary" id="btnPrintFiltered" type="button">列印目前篩選 (A4 PDF)</button>
       </div>
     </div>
@@ -92,6 +93,20 @@
 
       <!-- 卡片網格 -->
       <div class="catalog-grid" id="catalogGrid"></div>
+    </section>
+
+    <!-- 隨機模擬考視圖（10 題綜合大亂鬥） -->
+    <section id="mockExamView" class="hidden">
+      <div class="reader-toolbar">
+        <button class="btn btn-secondary" id="btnBackFromMock" type="button">← 返回目錄</button>
+        <div class="reader-nav">
+          <span class="reader-counter" id="mockExamTitle">🎲 隨機模擬考（10 題）</span>
+        </div>
+        <div class="reader-actions">
+          <button class="btn btn-accent" id="btnNewMockExam" type="button">🔄 再抽 10 題新考卷</button>
+        </div>
+      </div>
+      <div class="quiz-panel" id="mockExamPanel"></div>
     </section>
 
     <!-- 單張 A4 心智圖閱讀視圖 -->
