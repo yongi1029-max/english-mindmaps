@@ -28,7 +28,7 @@
         </div>
         <button class="btn btn-secondary" id="btnGuide" type="button">擴充指南</button>
         <button class="btn btn-danger-soft" id="btnWrongBook" type="button">🔥 錯題本 (0)</button>
-        <button class="btn btn-accent" id="btnMockExam" type="button">🎲 隨機模擬考 (10 題)</button>
+        <button class="btn btn-accent" id="btnMockExam" type="button">🏆 無限題庫模擬考</button>
         <button class="btn btn-primary" id="btnPrintFiltered" type="button">列印目前篩選 (A4 PDF)</button>
       </div>
     </div>
@@ -96,18 +96,51 @@
       <div class="catalog-grid" id="catalogGrid"></div>
     </section>
 
-    <!-- 隨機模擬考視圖（10 題綜合大亂鬥） -->
+    <!-- 無限題庫模擬考中心（支援 10 / 20 / 50 / 200 題防重複新題 ＋ 官方考古題專區） -->
     <section id="mockExamView" class="hidden">
       <div class="reader-toolbar">
         <button class="btn btn-secondary" id="btnBackFromMock" type="button">← 返回目錄</button>
         <div class="reader-nav">
-          <span class="reader-counter" id="mockExamTitle">🎲 隨機模擬考（10 題）</span>
+          <span class="reader-counter" id="mockExamTitle">🏆 無限題庫模擬考中心</span>
         </div>
         <div class="reader-actions">
-          <button class="btn btn-accent" id="btnNewMockExam" type="button">🔄 再抽 10 題新考卷</button>
+          <button class="btn btn-accent" id="btnNewMockExam" type="button">🚀 開始全新一輪（不重複新題）</button>
         </div>
       </div>
+
+      <!-- 模擬考設定面板 -->
+      <div class="exam-config-bar" id="examConfigBar">
+        <div class="exam-config-row">
+          <label class="exam-label">考試類型：</label>
+          <select id="examTrackSelect" class="tts-select">
+            <option value="all">四大考試綜合（會考＋學測＋GEPT＋劍橋）</option>
+            <option value="cap">國中教育會考（高頻文法）</option>
+            <option value="gsat">高中學測（綜合測驗＋魔鬼考點）</option>
+            <option value="gept">GEPT 全民英檢（初／中／中高級）</option>
+            <option value="cambridge">劍橋英檢（KET / PET / FCE / CAE）</option>
+            <option value="filtered">目前目錄篩選的心智圖</option>
+          </select>
+
+          <label class="exam-label">本輪題數：</label>
+          <select id="examCountSelect" class="tts-select">
+            <option value="10">10 題（快速練手）</option>
+            <option value="20" selected>20 題（標準回合）</option>
+            <option value="50">50 題（進階衝刺）</option>
+            <option value="200">200 題（完整大題庫・分頁作答）</option>
+          </select>
+
+          <button class="btn btn-primary" id="btnStartCustomExam" type="button">生成全新考卷</button>
+        </div>
+        <div class="exam-seen-meta">
+          <span id="examSeenMeta">已累積刷過 0 題不重複新題（每輪完成後自動避開舊題）</span>
+          <button class="btn-mini" id="btnResetSeen" type="button">重置已刷紀錄</button>
+        </div>
+      </div>
+
       <div class="quiz-panel" id="mockExamPanel"></div>
+
+      <!-- 官方免費考古題與英聽下載專區 -->
+      <div class="official-resources-panel" id="officialResourcesPanel"></div>
     </section>
 
     <!-- 單張 A4 心智圖閱讀視圖 -->
@@ -187,6 +220,7 @@
   <script src="data/exam-catalog.js"></script>
   <script src="data/maps-exam-1.js"></script>
   <script src="data/maps-exam-2.js"></script>
+  <script src="js/exam-generator.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
