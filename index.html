@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>英文不繞路｜A1–C2 310 張英文心智圖系統</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- 頂部導覽列（列印時隱藏） -->
+  <header class="app-header no-print">
+    <div class="header-inner">
+      <div class="brand" id="brandHome" title="回到目錄總覽">
+        <span class="brand-badge">A1–C2</span>
+        <div>
+          <h1 class="brand-title">英文不繞路 · 英文心智圖系統</h1>
+          <p class="brand-sub">一張圖一個主題｜CEFR 310 張 × 台灣國高中 55 張特輯（共 365 張）</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="progress-pill" id="progressPill">
+          <span class="progress-dot"></span>
+          <span id="progressText">已完成 0 / 310 張</span>
+        </div>
+        <button class="btn btn-secondary" id="btnGuide" type="button">擴充指南</button>
+        <button class="btn btn-primary" id="btnPrintFiltered" type="button">列印目前篩選 (A4 PDF)</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主內容區（列印時隱藏，改由專屬列印容器輸出） -->
+  <main class="app-main no-print">
+    <!-- 目錄總覽視圖 -->
+    <section id="catalogView">
+      <!-- 雙館切換器 -->
+      <div class="collection-switcher" id="collectionSwitcher">
+        <button type="button" class="collection-tab active" data-collection="cefr">
+          <span class="col-icon">📚</span>
+          <div>
+            <div class="col-title">CEFR 分級館（A1–C2）</div>
+            <div class="col-sub">310 張｜全階段文法・單字・職場・發音</div>
+          </div>
+        </button>
+        <button type="button" class="collection-tab" data-collection="tw55">
+          <span class="col-icon">🎯</span>
+          <div>
+            <div class="col-title">台灣國高中 55 張文法特輯</div>
+            <div class="col-sub">8 大模組｜段考・會考・學測必考＋螢光標註</div>
+          </div>
+        </button>
+      </div>
+
+      <!-- 程度分頁列 -->
+      <div class="level-tabs" id="levelTabs"></div>
+
+      <!-- 程度說明橫幅 -->
+      <div class="level-banner" id="levelBanner"></div>
+
+      <!-- 搜尋與篩選控制列 -->
+      <div class="filter-bar">
+        <div class="search-box">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="text" id="searchInput" placeholder="搜尋編號、主題或關鍵字（例如：A1-01、條件句、must、諺語）..." />
+        </div>
+
+        <div class="filter-group" id="categoryFilters"></div>
+
+        <div class="status-toggle" id="statusToggle">
+          <button type="button" class="toggle-btn active" data-status="all">全部目錄</button>
+          <button type="button" class="toggle-btn" data-status="ready">已完成心智圖</button>
+          <button type="button" class="toggle-btn" data-status="planned">待擴充</button>
+        </div>
+      </div>
+
+      <!-- 篩選結果統計 -->
+      <div class="results-meta" id="resultsMeta"></div>
+
+      <!-- 卡片網格 -->
+      <div class="catalog-grid" id="catalogGrid"></div>
+    </section>
+
+    <!-- 單張 A4 心智圖閱讀視圖 -->
+    <section id="readerView" class="hidden">
+      <div class="reader-toolbar">
+        <button class="btn btn-secondary" id="btnBackCatalog" type="button">← 返回目錄</button>
+        <div class="reader-nav">
+          <button class="btn btn-secondary" id="btnPrevMap" type="button">← 上一張</button>
+          <span class="reader-counter" id="readerCounter"></span>
+          <button class="btn btn-secondary" id="btnNextMap" type="button">下一張 →</button>
+        </div>
+        <div class="reader-actions">
+          <div class="tts-controls" title="英文發音朗讀設定">
+            <select id="ttsAccent" class="tts-select" aria-label="發音口音">
+              <option value="en-US">美式發音 (US)</option>
+              <option value="en-GB">英式發音 (UK)</option>
+            </select>
+            <select id="ttsRate" class="tts-select" aria-label="朗讀語速">
+              <option value="0.75">0.75x 慢速</option>
+              <option value="0.95" selected>1.0x 正常</option>
+              <option value="1.15">1.15x 稍快</option>
+            </select>
+            <button class="btn btn-secondary" id="btnSpeakAll" type="button">🔊 朗讀本頁例句</button>
+          </div>
+          <button class="btn btn-primary" id="btnPrintSingle" type="button">列印此張 A4 PDF</button>
+        </div>
+      </div>
+
+      <div class="sheet-stage" id="singleSheetStage"></div>
+    </section>
+  </main>
+
+  <!-- 專屬列印輸出區（僅在 window.print() 時顯示） -->
+  <div id="printContainer" class="print-only"></div>
+
+  <!-- 待擴充主題 / 擴充指南 Modal -->
+  <div class="modal-backdrop hidden no-print" id="modalBackdrop">
+    <div class="modal-card" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h2 id="modalTitle">擴充心智圖指南</h2>
+        <button class="modal-close" id="modalClose" type="button" aria-label="關閉">×</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- 模組化資料檔案：可隨時擴充各程度檔案 -->
+  <script src="data/catalog.js"></script>
+  <script src="data/maps-a1.js"></script>
+  <script src="data/maps-a2.js"></script>
+  <script src="data/maps-b1.js"></script>
+  <script src="data/maps-b2.js"></script>
+  <script src="data/maps-c1.js"></script>
+  <script src="data/maps-c2.js"></script>
+  <!-- 台灣國高中 55 張文法特輯（8 大模組） -->
+  <script src="data/tw-catalog.js"></script>
+  <script src="data/maps-tw-1.js"></script>
+  <script src="data/maps-tw-2.js"></script>
+  <script src="data/maps-tw-3.js"></script>
+  <script src="data/maps-tw-4.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
