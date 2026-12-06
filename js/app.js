@@ -10,6 +10,7 @@
  */
 (function () {
   const STORAGE_KEY = 'english_mindmaps_progress_v1';
+  const WRONGBOOK_KEY = 'english_mindmaps_wrongbook_v1';
 
   const COLLECTIONS = {
     cefr: {
@@ -76,6 +77,24 @@
     }
   }
 
+  function loadWrongBook() {
+    try {
+      const raw = localStorage.getItem(WRONGBOOK_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveWrongBook(list) {
+    try {
+      localStorage.setItem(WRONGBOOK_KEY, JSON.stringify(list.slice(0, 100)));
+    } catch (e) {
+      // ignore storage errors
+    }
+  }
+
   const state = {
     collection: 'cefr',
     level: 'ALL',
@@ -84,13 +103,16 @@
     query: '',
     activeMapId: null,
     highlightEnabled: true,
-    progress: loadProgress()
+    maskMode: 'off', // off | en | zh
+    progress: loadProgress(),
+    wrongBook: loadWrongBook()
   };
 
   const el = {
     brandHome: document.getElementById('brandHome'),
     progressText: document.getElementById('progressText'),
     btnGuide: document.getElementById('btnGuide'),
+    btnWrongBook: document.getElementById('btnWrongBook'),
     btnMockExam: document.getElementById('btnMockExam'),
     btnPrintFiltered: document.getElementById('btnPrintFiltered'),
     collectionSwitcher: document.getElementById('collectionSwitcher'),
@@ -115,7 +137,9 @@
     btnToggleLearned: document.getElementById('btnToggleLearned'),
     btnToggleReview: document.getElementById('btnToggleReview'),
     btnToggleHighlight: document.getElementById('btnToggleHighlight'),
+    btnMaskMode: document.getElementById('btnMaskMode'),
     btnToggleQuiz: document.getElementById('btnToggleQuiz'),
+    btnShareLink: document.getElementById('btnShareLink'),
     ttsAccent: document.getElementById('ttsAccent'),
     ttsRate: document.getElementById('ttsRate'),
     btnSpeakAll: document.getElementById('btnSpeakAll'),
@@ -146,6 +170,56 @@
     const learnedCount = vals.filter((v) => v === 'learned').length;
     const reviewCount = vals.filter((v) => v === 'review').length;
     el.progressText.textContent = `已學會 ${learnedCount} / ${totalAll} 張` + (reviewCount ? ` · 待複習 ${reviewCount}` : '');
+    updateWrongBookButton();
+  }
+
+  function updateWrongBookButton() {
+    if (!el.btnWrongBook) return;
+    const n = state.wrongBook.length;
+    el.btnWrongBook.textContent = `🔥 錯題本 (${n})`;
+    el.btnWrongBook.disabled = n === 0;
+  }
+
+  function recordWrongQuestion(q) {
+    const key = `${q.sourceId || 'map'}::${q.q}`;
+    if (state.wrongBook.some((item) => item.key === key)) return;
+    state.wrongBook.unshift({
+      key,
+      q: q.q,
+      options: q.options,
+      answer: q.answer,
+      explain: q.explain,
+      sourceId: q.sourceId || null,
+      sourceCol: q.sourceCol || state.collection,
+      sourceLabel: q.sourceLabel || (q.sourceId ? `${q.sourceId}` : '')
+    });
+    saveWrongBook(state.wrongBook);
+    updateWrongBookButton();
+  }
+
+  function removeWrongQuestion(key) {
+    const before = state.wrongBook.length;
+    state.wrongBook = state.wrongBook.filter((item) => item.key !== key);
+    if (state.wrongBook.length !== before) {
+      saveWrongBook(state.wrongBook);
+      updateWrongBookButton();
+      return true;
+    }
+    return false;
+  }
+
+  function applyMaskModeToActiveSheet() {
+    const sheet = el.singleSheetStage.querySelector('.a4-sheet');
+    if (sheet) {
+      sheet.classList.toggle('mask-en', state.maskMode === 'en');
+      sheet.classList.toggle('mask-zh', state.maskMode === 'zh');
+      sheet.querySelectorAll('.example-item.revealed').forEach((it) => it.classList.remove('revealed'));
+    }
+    if (el.btnMaskMode) {
+      const labels = { off: '👁️ 遮罩：關', en: '🙈 遮住英文', zh: '🙈 遮住中文' };
+      el.btnMaskMode.textContent = labels[state.maskMode] || labels.off;
+      el.btnMaskMode.classList.toggle('active-chip', state.maskMode !== 'off');
+    }
   }
 
   function setItemProgress(id, statusVal) {
@@ -881,6 +955,15 @@
         }
 
         const expEl = containerEl.querySelector(`[data-exp="${qi}"]`);
+        let wrongNote = '';
+        if (oi !== q.answer) {
+          recordWrongQuestion(q);
+          wrongNote = '（已自動收錄至 🔥 錯題本）';
+        } else if (opts.isWrongBookMode && q.key) {
+          if (removeWrongQuestion(q.key)) {
+            wrongNote = '（🎉 已自動移出錯題本！）';
+          }
+        }
         if (expEl) {
           const actionBtns = [];
           if (q.sourceId) {
@@ -894,7 +977,7 @@
             }
           }
           expEl.innerHTML = `
-            <div><strong>${oi === q.answer ? '✅ 答對了！' : '❌ 答錯囉！'}</strong> ${escapeHtml(q.explain)}</div>
+            <div><strong>${oi === q.answer ? '✅ 答對了！' : '❌ 答錯囉！'}${wrongNote}</strong> ${escapeHtml(q.explain)}</div>
             ${actionBtns.length ? `<div class="quiz-exp-actions">${actionBtns.join('')}</div>` : ''}
           `;
           expEl.classList.remove('hidden');
@@ -933,12 +1016,40 @@
     const questions = buildQuestionsForMap(mapData, catalogItem, forceDynamic).map((q) => ({
       ...q,
       sourceId: catalogItem ? catalogItem.id : null,
-      sourceCol: col.key
+      sourceCol: col.key,
+      sourceLabel: catalogItem ? `${catalogItem.id} · ${catalogItem.title}` : ''
     }));
     renderInteractiveQuizInto(el.quizPanel, questions, {
       heading: `📝 隨堂小測驗（共 ${questions.length} 題 · 即時批改附詳解）`,
       onRetry: () => renderQuizPanel(mapData, catalogItem, true)
     });
+  }
+
+  // 啟動「🔥 錯題本重測」模式
+  function openWrongBookExam() {
+    stopSpeaking();
+    if (!state.wrongBook.length) return;
+    const picked = shuffle(state.wrongBook).slice(0, 10).map((q) => shuffleQuestionOptions(q));
+
+    el.mockExamTitle.textContent = `🔥 專屬錯題本重測（目前累積 ${state.wrongBook.length} 題 · 答對自動移出）`;
+    el.btnNewMockExam.textContent = '🗑️ 清空錯題本';
+    el.btnNewMockExam.dataset.mode = 'clear-wrong';
+
+    el.catalogView.classList.add('hidden');
+    el.readerView.classList.add('hidden');
+    el.mockExamView.classList.remove('hidden');
+
+    renderInteractiveQuizInto(el.mockExamPanel, picked, {
+      heading: `🔥 錯題弱點重測（本次抽 ${picked.length} 題 · 答對即自動消滅錯題）`,
+      allowJump: true,
+      isWrongBookMode: true,
+      onRetry: () => {
+        if (state.wrongBook.length) openWrongBookExam();
+        else backToCatalog();
+      }
+    });
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   // 啟動首頁「10 題隨機模擬考」
@@ -951,7 +1062,6 @@
     const pickedItems = shuffle(pool).slice(0, Math.min(10, pool.length));
     const examQuestions = pickedItems.map((item) => {
       const mapData = col.data[item.id];
-      // 優先抽克漏字或手寫題，讓綜合考卷變化豐富
       const qs = buildQuestionsForMap(mapData, item, false);
       const chosen = qs[Math.floor(Math.random() * qs.length)];
       return {
@@ -967,6 +1077,8 @@
         ? col.name
         : `${col.shortName}｜${col.groups[state.level].name}`;
     el.mockExamTitle.textContent = `🎲 ${scopeName} — 隨機模擬考（共 ${examQuestions.length} 題）`;
+    el.btnNewMockExam.textContent = '🔄 再抽 10 題新考卷';
+    el.btnNewMockExam.dataset.mode = 'mock';
 
     el.catalogView.classList.add('hidden');
     el.readerView.classList.add('hidden');
@@ -1159,7 +1271,15 @@
     if (idx === -1) return;
 
     state.activeMapId = mapId;
+    if (window.location.hash !== `#${mapId}`) {
+      try {
+        history.replaceState(null, '', `#${mapId}`);
+      } catch (e) {
+        // ignore file:// history restrictions
+      }
+    }
     el.catalogView.classList.add('hidden');
+    el.mockExamView.classList.add('hidden');
     el.readerView.classList.remove('hidden');
 
     const item = readyItems[idx];
@@ -1173,12 +1293,22 @@
     el.singleSheetStage.innerHTML = '';
     const sheet = buildA4SheetElement(item, mapData, col.key);
     el.singleSheetStage.appendChild(sheet);
+    applyMaskModeToActiveSheet();
 
     sheet.querySelectorAll('.btn-speak-inline').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         stopSpeaking();
         speakText(btn.dataset.speak, btn);
+      });
+    });
+
+    // 遮罩模式下點擊單句揭曉／重新遮住（手機超好用）
+    sheet.querySelectorAll('.example-item').forEach((exItem) => {
+      exItem.addEventListener('click', () => {
+        if (state.maskMode !== 'off') {
+          exItem.classList.toggle('revealed');
+        }
       });
     });
 
@@ -1197,6 +1327,13 @@
   function backToCatalog() {
     stopSpeaking();
     state.activeMapId = null;
+    if (window.location.hash) {
+      try {
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+      } catch (e) {
+        // ignore
+      }
+    }
     el.readerView.classList.add('hidden');
     el.mockExamView.classList.add('hidden');
     el.catalogView.classList.remove('hidden');
@@ -1204,6 +1341,22 @@
     renderLevelBanner();
     renderCategoryFilters();
     renderCatalogGrid();
+  }
+
+  // 解析網址錨點（如 #TW-09）直接開啟對應心智圖
+  function openByHash() {
+    const hashId = decodeURIComponent(window.location.hash.replace(/^#/, '')).trim();
+    if (!hashId) return false;
+    for (const col of Object.values(COLLECTIONS)) {
+      if (col.data[hashId]) {
+        if (col.key !== state.collection) {
+          switchCollection(col.key, true);
+        }
+        openReader(hashId);
+        return true;
+      }
+    }
+    return false;
   }
 
   // 批次列印 A4 PDF
@@ -1264,8 +1417,20 @@
   el.brandHome.addEventListener('click', backToCatalog);
   el.btnBackCatalog.addEventListener('click', backToCatalog);
   el.btnBackFromMock.addEventListener('click', backToCatalog);
+  el.btnWrongBook.addEventListener('click', openWrongBookExam);
   el.btnMockExam.addEventListener('click', openMockExam);
-  el.btnNewMockExam.addEventListener('click', openMockExam);
+  el.btnNewMockExam.addEventListener('click', () => {
+    if (el.btnNewMockExam.dataset.mode === 'clear-wrong') {
+      if (confirm('確定要清空錯題本中的所有錯題紀錄嗎？')) {
+        state.wrongBook = [];
+        saveWrongBook(state.wrongBook);
+        updateWrongBookButton();
+        backToCatalog();
+      }
+    } else {
+      openMockExam();
+    }
+  });
   el.btnGuide.addEventListener('click', openGuideModal);
   el.modalClose.addEventListener('click', () => el.modalBackdrop.classList.add('hidden'));
   el.modalBackdrop.addEventListener('click', (e) => {
@@ -1299,6 +1464,31 @@
     el.btnToggleHighlight.classList.toggle('active-chip', state.highlightEnabled);
     el.btnToggleHighlight.textContent = state.highlightEnabled ? '✨ 考點高亮：開' : '✨ 考點高亮：關';
     if (state.activeMapId) openReader(state.activeMapId);
+  });
+
+  el.btnMaskMode.addEventListener('click', () => {
+    const order = ['off', 'en', 'zh'];
+    state.maskMode = order[(order.indexOf(state.maskMode) + 1) % order.length];
+    applyMaskModeToActiveSheet();
+  });
+
+  el.btnShareLink.addEventListener('click', () => {
+    if (!state.activeMapId) return;
+    const base = window.location.href.split('#')[0];
+    const shareUrl = `${base}#${state.activeMapId}`;
+    const done = () => {
+      el.btnShareLink.textContent = '✅ 已複製連結！';
+      setTimeout(() => {
+        el.btnShareLink.textContent = '🔗 複製連結';
+      }, 1800);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(shareUrl).then(done).catch(() => {
+        prompt('請複製這張心智圖的專屬連結：', shareUrl);
+      });
+    } else {
+      prompt('請複製這張心智圖的專屬連結：', shareUrl);
+    }
   });
 
   el.btnToggleQuiz.addEventListener('click', () => {
@@ -1356,10 +1546,13 @@
     if (activeSheet) drawMindmapConnectors(activeSheet);
   });
 
+  window.addEventListener('hashchange', openByHash);
+
   // 初始化
   updateProgress();
   renderLevelTabs();
   renderLevelBanner();
   renderCategoryFilters();
   renderCatalogGrid();
+  openByHash();
 })();
