@@ -112,12 +112,16 @@
     brandHome: document.getElementById('brandHome'),
     progressText: document.getElementById('progressText'),
     btnGuide: document.getElementById('btnGuide'),
+    btnOfficialDownloads: document.getElementById('btnOfficialDownloads'),
     btnWrongBook: document.getElementById('btnWrongBook'),
     btnMockExam: document.getElementById('btnMockExam'),
     btnPrintFiltered: document.getElementById('btnPrintFiltered'),
     collectionSwitcher: document.getElementById('collectionSwitcher'),
     catalogView: document.getElementById('catalogView'),
     mockExamView: document.getElementById('mockExamView'),
+    officialView: document.getElementById('officialView'),
+    btnBackFromOfficial: document.getElementById('btnBackFromOfficial'),
+    btnJumpMockFromOfficial: document.getElementById('btnJumpMockFromOfficial'),
     mockExamTitle: document.getElementById('mockExamTitle'),
     mockExamPanel: document.getElementById('mockExamPanel'),
     examConfigBar: document.getElementById('examConfigBar'),
@@ -1152,6 +1156,17 @@
       : `已累積刷過 ${seen} 題不重複新題（每輪完成後自動避開舊題，可無限刷題）`;
   }
 
+  // 開啟獨立的「📚 官方免費考古題與英聽下載專區」
+  function openOfficialDownloads() {
+    stopSpeaking();
+    renderOfficialResources();
+    el.catalogView.classList.add('hidden');
+    el.readerView.classList.add('hidden');
+    el.mockExamView.classList.add('hidden');
+    el.officialView.classList.remove('hidden');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
   // 啟動「🔥 錯題本重測」模式
   function openWrongBookExam() {
     stopSpeaking();
@@ -1165,6 +1180,7 @@
 
     el.catalogView.classList.add('hidden');
     el.readerView.classList.add('hidden');
+    el.officialView.classList.add('hidden');
     el.mockExamView.classList.remove('hidden');
 
     renderInteractiveQuizInto(el.mockExamPanel, picked, {
@@ -1177,7 +1193,6 @@
         else backToCatalog();
       }
     });
-    renderOfficialResources();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -1229,6 +1244,7 @@
 
     el.catalogView.classList.add('hidden');
     el.readerView.classList.add('hidden');
+    el.officialView.classList.add('hidden');
     el.mockExamView.classList.remove('hidden');
 
     updateSeenMetaText(resetNotice);
@@ -1238,7 +1254,6 @@
       pageSize: 20,
       onRetry: openMockExam
     });
-    renderOfficialResources();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -1429,6 +1444,7 @@
     }
     el.catalogView.classList.add('hidden');
     el.mockExamView.classList.add('hidden');
+    el.officialView.classList.add('hidden');
     el.readerView.classList.remove('hidden');
 
     const item = readyItems[idx];
@@ -1485,6 +1501,7 @@
     }
     el.readerView.classList.add('hidden');
     el.mockExamView.classList.add('hidden');
+    el.officialView.classList.add('hidden');
     el.catalogView.classList.remove('hidden');
     renderLevelTabs();
     renderLevelBanner();
@@ -1566,6 +1583,9 @@
   el.brandHome.addEventListener('click', backToCatalog);
   el.btnBackCatalog.addEventListener('click', backToCatalog);
   el.btnBackFromMock.addEventListener('click', backToCatalog);
+  if (el.btnOfficialDownloads) el.btnOfficialDownloads.addEventListener('click', openOfficialDownloads);
+  if (el.btnBackFromOfficial) el.btnBackFromOfficial.addEventListener('click', backToCatalog);
+  if (el.btnJumpMockFromOfficial) el.btnJumpMockFromOfficial.addEventListener('click', openMockExam);
   el.btnWrongBook.addEventListener('click', openWrongBookExam);
   el.btnMockExam.addEventListener('click', openMockExam);
   if (el.btnStartCustomExam) el.btnStartCustomExam.addEventListener('click', openMockExam);

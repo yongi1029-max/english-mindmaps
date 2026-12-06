@@ -27,6 +27,7 @@
           <span id="progressText">已完成 0 / 310 張</span>
         </div>
         <button class="btn btn-secondary" id="btnGuide" type="button">擴充指南</button>
+        <button class="btn btn-secondary" id="btnOfficialDownloads" type="button">📚 官方考古題</button>
         <button class="btn btn-danger-soft" id="btnWrongBook" type="button">🔥 錯題本 (0)</button>
         <button class="btn btn-accent" id="btnMockExam" type="button">🏆 無限題庫模擬考</button>
         <button class="btn btn-primary" id="btnPrintFiltered" type="button">列印目前篩選 (A4 PDF)</button>
@@ -138,9 +139,20 @@
       </div>
 
       <div class="quiz-panel" id="mockExamPanel"></div>
+    </section>
 
-      <!-- 官方免費考古題與英聽下載專區 -->
-      <div class="official-resources-panel" id="officialResourcesPanel"></div>
+    <!-- 獨立專區：官方免費考古題與英聽下載 -->
+    <section id="officialView" class="hidden">
+      <div class="reader-toolbar">
+        <button class="btn btn-secondary" id="btnBackFromOfficial" type="button">← 返回目錄</button>
+        <div class="reader-nav">
+          <span class="reader-counter">📚 官方免費考古題與英聽下載專區</span>
+        </div>
+        <div class="reader-actions">
+          <button class="btn btn-accent" id="btnJumpMockFromOfficial" type="button">🏆 前往無限題庫模擬考</button>
+        </div>
+      </div>
+      <div class="official-resources-panel" id="officialResourcesPanel" style="margin-top:0;"></div>
     </section>
 
     <!-- 單張 A4 心智圖閱讀視圖 -->
