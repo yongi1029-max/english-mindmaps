@@ -865,28 +865,42 @@
         });
       });
       if (m.mistake && m.mistake.wrong && m.mistake.right) {
-        const rightStr = stripMk(m.mistake.right);
-        const wrongStr = stripMk(m.mistake.wrong);
+        const rightStr = firstAlternative(stripMk(m.mistake.right));
+        const wrongStr = firstAlternative(stripMk(m.mistake.wrong));
         const exList = [];
         (m.branches || []).forEach((b) =>
           (b.examples || []).forEach((ex) => {
             const clean = stripMk(ex.en);
-            if (clean && clean !== rightStr && clean !== wrongStr) exList.push(clean);
+            if (clean && clean !== rightStr && clean !== wrongStr && isPlainSentence(clean)) exList.push(clean);
           })
         );
-        if (exList.length >= 2) {
-          const qText = `【常見錯誤排雷】關於「${item.title}」，下列哪一句是正確且道地的英文？`;
+        // 其他選項都是心智圖裡的正確例句，所以題目問「哪一句有錯」，答案只有一個
+        if (exList.length >= 2 && isPlainSentence(wrongStr) && isPlainSentence(rightStr)) {
+          const qText = `【常見錯誤排雷】關於「${item.title}」，下列哪一句是常見錯誤或不夠道地的說法？`;
           qs.push({ qText, make: () => ({
             ...base,
             q: qText,
-            options: [rightStr, wrongStr, ...shuffle(exList).slice(0, 2)],
+            options: [wrongStr, rightStr, ...shuffle(exList).slice(0, 2)],
             answer: 0,
-            explain: `正確為「${rightStr}」。${stripMk(m.mistake.why)}`
+            explain: `「${wrongStr}」是常見錯誤或不夠道地的說法，建議改為「${rightStr}」。${stripMk(m.mistake.why)}`
           }) });
         }
       }
       return qs.map((x) => ({ make: x.make, key: textKey(x.qText) }));
     });
+  }
+
+  // 「…years. / since three years ago.」只留第一種寫法；「checked / fixed」只留第一個字
+  function firstAlternative(str) {
+    return String(str)
+      .replace(/([.!?])\s*\/.*$/, '$1')
+      .replace(/(\S+) \/ \S+/g, '$1')
+      .trim();
+  }
+
+  // 只拿完整英文句子當選項（排除「A → B」「x / y」這類筆記格式）
+  function isPlainSentence(str) {
+    return /[A-Za-z]/.test(str) && !/[→=]|\s\/\s|\.\.\./.test(str) && str.trim().split(/\s+/).length >= 3;
   }
 
   // 模板題全部展開並依題目文字去重

@@ -869,23 +869,26 @@
 
     // 常見錯誤排雷題（若尚未滿 5 題）
     if (questions.length < TARGET_COUNT && mapData.mistake && mapData.mistake.wrong && mapData.mistake.right) {
-      const correctStr = stripMarks(mapData.mistake.right);
-      const wrongStr = stripMarks(mapData.mistake.wrong);
+      const firstAlt = (t) => String(t).replace(/([.!?])\s*\/.*$/, '$1').replace(/(\S+) \/ \S+/g, '$1').trim();
+      const correctStr = firstAlt(stripMarks(mapData.mistake.right));
+      const wrongStr = firstAlt(stripMarks(mapData.mistake.wrong));
+      // 其他選項都是這張圖的正確例句，所以問「哪一句有錯」，答案只有一個
+      const plain = (t) => /[A-Za-z]/.test(t) && !/[→=]|\s\/\s|\.\.\./.test(t) && t.trim().split(/\s+/).length >= 3;
       const distractors = shuffle(
         allExamples
           .map((e) => e.en)
-          .filter((e) => e !== correctStr && e !== wrongStr)
+          .filter((e) => e !== correctStr && e !== wrongStr && plain(e))
       ).slice(0, 2);
       const opts = shuffle([
-        { text: correctStr, ok: true },
-        { text: wrongStr, ok: false },
+        { text: wrongStr, ok: true },
+        { text: correctStr, ok: false },
         ...distractors.map((d) => ({ text: d, ok: false }))
       ]);
       questions.push({
-        q: `【常見錯誤排雷】針對「${mapData.title}」，下列哪一句是正確且道地的寫法？`,
+        q: `【常見錯誤排雷】針對「${mapData.title}」，下列哪一句是常見錯誤或不夠道地的說法？`,
         options: opts.map((o) => o.text),
         answer: opts.findIndex((o) => o.ok),
-        explain: `正確寫法為「${correctStr}」。${stripMarks(mapData.mistake.why)}`
+        explain: `「${wrongStr}」是常見錯誤或不夠道地的說法，建議改為「${correctStr}」。${stripMarks(mapData.mistake.why)}`
       });
     }
 
