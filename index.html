@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>英文不繞路｜413 張英文心智圖＋無限題庫系統</title>
+  <title>英文不繞路｜413 張英文心智圖＋題庫模擬考</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=20261212-1" />
+  <link rel="stylesheet" href="css/styles.css?v=20261212-2" />
 </head>
 <body>
   <!-- 頂部導覽列（列印時隱藏） -->
@@ -30,7 +30,7 @@
         <button class="btn btn-secondary" id="btnGuide" type="button">擴充指南</button>
         <button class="btn btn-secondary" id="btnOfficialDownloads" type="button">📚 官方考古題</button>
         <button class="btn btn-danger-soft" id="btnWrongBook" type="button">🔥 錯題本 (0)</button>
-        <button class="btn btn-accent" id="btnMockExam" type="button">🏆 無限題庫模擬考</button>
+        <button class="btn btn-accent" id="btnMockExam" type="button">🏆 題庫模擬考</button>
         <button class="btn btn-primary" id="btnPrintFiltered" type="button">列印目前篩選 (A4 PDF)</button>
       </div>
     </div>
@@ -98,15 +98,15 @@
       <div class="catalog-grid" id="catalogGrid"></div>
     </section>
 
-    <!-- 無限題庫模擬考中心（支援 10 / 20 / 50 / 200 題防重複新題 ＋ 官方考古題專區） -->
+    <!-- 題庫模擬考中心（支援 10 / 20 / 50 / 200 題，同卷不重複） -->
     <section id="mockExamView" class="hidden">
       <div class="reader-toolbar">
         <button class="btn btn-secondary" id="btnBackFromMock" type="button">← 返回目錄</button>
         <div class="reader-nav">
-          <span class="reader-counter" id="mockExamTitle">🏆 無限題庫模擬考中心</span>
+          <span class="reader-counter" id="mockExamTitle">🏆 題庫模擬考中心</span>
         </div>
         <div class="reader-actions">
-          <button class="btn btn-accent" id="btnNewMockExam" type="button">🚀 開始全新一輪（不重複新題）</button>
+          <button class="btn btn-accent" id="btnNewMockExam" type="button">🚀 再出一份新考卷</button>
         </div>
       </div>
 
@@ -128,14 +128,14 @@
             <option value="10">10 題（快速練手）</option>
             <option value="20" selected>20 題（標準回合）</option>
             <option value="50">50 題（進階衝刺）</option>
-            <option value="200">200 題（完整大題庫・分頁作答）</option>
+            <option value="200">200 題（分頁作答）</option>
           </select>
 
           <button class="btn btn-primary" id="btnStartCustomExam" type="button">生成全新考卷</button>
         </div>
         <div class="exam-seen-meta">
-          <span id="examSeenMeta">已累積刷過 0 題不重複新題（每輪完成後自動避開舊題）</span>
-          <button class="btn-mini" id="btnResetSeen" type="button">重置已刷紀錄</button>
+          <span id="examSeenMeta">會先出還沒出過的題目，全部出完一輪才重新開始</span>
+          <button class="btn-mini" id="btnResetSeen" type="button">重置已出題紀錄</button>
         </div>
       </div>
 
@@ -150,7 +150,7 @@
           <span class="reader-counter">📚 官方免費考古題與英聽下載專區</span>
         </div>
         <div class="reader-actions">
-          <button class="btn btn-accent" id="btnJumpMockFromOfficial" type="button">🏆 前往無限題庫模擬考</button>
+          <button class="btn btn-accent" id="btnJumpMockFromOfficial" type="button">🏆 前往題庫模擬考</button>
         </div>
       </div>
       <div class="official-resources-panel" id="officialResourcesPanel" style="margin-top:0;"></div>
@@ -215,7 +215,7 @@
   </div>
 
   <!-- 模組化資料檔案：可隨時擴充各程度檔案 -->
-  <script src="data/catalog.js"></script>
+  <script src="data/catalog.js?v=20261212-2"></script>
   <script src="data/maps-a1.js"></script>
   <script src="data/maps-a2.js"></script>
   <script src="data/maps-b1.js"></script>
@@ -233,7 +233,7 @@
   <script src="data/exam-catalog.js"></script>
   <script src="data/maps-exam-1.js"></script>
   <script src="data/maps-exam-2.js"></script>
-  <script src="js/exam-generator.js?v=20261212-1"></script>
-  <script src="js/app.js?v=20261212-1"></script>
+  <script src="js/exam-generator.js?v=20261212-2"></script>
+  <script src="js/app.js?v=20261212-2"></script>
 </body>
 </html>

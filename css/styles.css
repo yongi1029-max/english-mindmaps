@@ -436,6 +436,15 @@ body {
   margin-bottom: 12px;
 }
 
+.results-meta .other-hits {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.results-meta .other-hits .btn-mini {
+  margin: 4px 4px 0 0;
+}
+
 /* 目錄卡片網格 */
 .catalog-grid {
   display: grid;

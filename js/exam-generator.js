@@ -1,16 +1,21 @@
 /**
- * 無限動態文法出題引擎（Procedural Grammar & Exam Question Generator）
+ * 動態文法出題引擎（Procedural Grammar & Exam Question Generator）
  * --------------------------------------------------------------------
- * 支援四大考試軌道，可零成本離線動態組合出 5,000+ 道不重複高仿真題：
+ * 支援四大考試軌道，離線動態組合模板題＋413 張心智圖例句題（各考試類型的題數以 getPoolSize 實際計算）：
  *   - cap       : 國中教育會考高頻文法
  *   - gsat      : 高中學測綜合測驗與高頻魔鬼考點
  *   - gept      : GEPT 全民英檢（初級／中級／中高級）
  *   - cambridge : 劍橋主流英檢（KET / PET / FCE / CAE Use of English）
  *   - all       : 四大考試綜合大亂鬥
- * 內建 localStorage 已作答防重複追蹤，確保每一輪（含 200 題模式）都優先給全新未做過的題目。
+ * 同一份考卷內題目文字絕不重複；localStorage 記錄已出過的題目，整個題庫出完一輪才重新開始。
  */
 (function () {
-  const SEEN_KEY = 'english_mindmaps_seen_uids_v1';
+  const SEEN_KEY = 'english_mindmaps_seen_q_v2';
+  try {
+    localStorage.removeItem('english_mindmaps_seen_uids_v1'); // 舊版紀錄以題目代碼計算，會重複計數，已停用
+  } catch (e) {
+    // ignore
+  }
 
   const SUBJECTS_3S = [
     { en: 'Amy', zh: 'Amy', pron: 'she', poss: 'her' },
@@ -41,6 +46,13 @@
   const CITIES = ['Taipei', 'Tainan', 'Taichung', 'Kaohsiung', 'Hsinchu', 'Tokyo', 'London', 'Seattle'];
   const YEARS = ['2016', '2018', '2019', '2020', '2021', '2022', '2023'];
   const DURATIONS = ['three years', 'five years', 'two months', 'six weeks', 'ten days', 'a long time'];
+
+  // 主詞放在句中時，"My sister" / "The manager" 要改成小寫開頭；人名維持大寫
+  function mid(subject) {
+    return /^(My|The|Our|Those|Many|Your|His|Her)\b/.test(subject)
+      ? subject.charAt(0).toLowerCase() + subject.slice(1)
+      : subject;
+  }
 
   function shuffle(arr) {
     const a = arr.slice();
@@ -111,12 +123,12 @@
         const s = SUBJECTS_3S[seed % SUBJECTS_3S.length];
         const pastTimes = ['yesterday', 'last weekend', 'two days ago', 'last month', 'in 2021'];
         const verbs = [
-          { v1: 'visit', v2: 'visited', pp: 'visited', obj: 'the night market' },
-          { v1: 'buy', v2: 'bought', pp: 'bought', obj: 'a new scooter' },
-          { v1: 'finish', v2: 'finished', pp: 'finished', obj: 'the science project' },
-          { v1: 'watch', v2: 'watched', pp: 'watched', obj: 'that baseball game' },
-          { v1: 'send', v2: 'sent', pp: 'sent', obj: 'the postcard' },
-          { v1: 'write', v2: 'wrote', pp: 'written', obj: 'a thank-you card' }
+          { v1: 'visit', ing: 'visiting', v2: 'visited', pp: 'visited', obj: 'the night market' },
+          { v1: 'buy', ing: 'buying', v2: 'bought', pp: 'bought', obj: 'a new scooter' },
+          { v1: 'finish', ing: 'finishing', v2: 'finished', pp: 'finished', obj: 'the science project' },
+          { v1: 'watch', ing: 'watching', v2: 'watched', pp: 'watched', obj: 'that baseball game' },
+          { v1: 'send', ing: 'sending', v2: 'sent', pp: 'sent', obj: 'the postcard' },
+          { v1: 'write', ing: 'writing', v2: 'wrote', pp: 'written', obj: 'a thank-you card' }
         ];
         const v = verbs[Math.floor(seed / 2) % verbs.length];
         const pt = pastTimes[seed % pastTimes.length];
@@ -127,7 +139,7 @@
           sourceId: 'TW-12',
           sourceLabel: '會考文法｜TW-12 現在完成式 vs 過去簡單式',
           q: `${s.en} ______ ${v.obj} ${pt}.`,
-          options: [v.v2, `has ${v.pp}`, `is ${v.v1}ing`, `will ${v.v1}`],
+          options: [v.v2, `has ${v.pp}`, `is ${v.ing}`, `will ${v.v1}`],
           answer: 0,
           explain: `句尾有明確的過去時間「${pt}」，必須使用過去簡單式 ${v.v2}，不可用現在完成式。`
         };
@@ -220,11 +232,11 @@
         const caus = ['made', 'let', 'had'];
         const c = caus[seed % caus.length];
         const actions = [
-          { v: 'clean', ing: 'cleaning', tov: 'to clean', rest: 'the classroom after school' },
-          { v: 'finish', ing: 'finishing', tov: 'to finish', rest: 'the homework before dinner' },
-          { v: 'wait', ing: 'waiting', tov: 'to wait', rest: 'outside the office for ten minutes' },
-          { v: 'practice', ing: 'practicing', tov: 'to practice', rest: 'the speech twice' },
-          { v: 'carry', ing: 'carrying', tov: 'to carry', rest: 'the heavy boxes upstairs' }
+          { v: 'clean', ing: 'cleaning', tov: 'to clean', past: 'cleaned', rest: 'the classroom after school' },
+          { v: 'finish', ing: 'finishing', tov: 'to finish', past: 'finished', rest: 'the homework before dinner' },
+          { v: 'wait', ing: 'waiting', tov: 'to wait', past: 'waited', rest: 'outside the office for ten minutes' },
+          { v: 'practice', ing: 'practicing', tov: 'to practice', past: 'practiced', rest: 'the speech twice' },
+          { v: 'carry', ing: 'carrying', tov: 'to carry', past: 'carried', rest: 'the heavy boxes upstairs' }
         ];
         const a = actions[Math.floor(seed / 3) % actions.length];
         const objs = ['us', 'him', 'her', 'the kids'];
@@ -236,7 +248,7 @@
           sourceId: 'TW-37',
           sourceLabel: '會考文法｜TW-37 使役動詞與感官動詞',
           q: `${s.en} ${c} ${o} ______ ${a.rest}.`,
-          options: [a.v, a.tov, a.ing, `${a.v}ed`],
+          options: [a.v, a.tov, a.ing, a.past],
           answer: 0,
           explain: `使役動詞 ${c} 後面接人（主動做動作）時，必須接原形動詞「${a.v}」，不可加 to。`
         };
@@ -249,11 +261,11 @@
         const isIng = seed % 2 === 0;
         const mv = isIng ? vIngVerbs[seed % vIngVerbs.length] : toVVerbs[seed % toVVerbs.length];
         const acts = [
-          { v: 'read', ing: 'reading', tov: 'to read', rest: 'English novels before bed' },
-          { v: 'cook', ing: 'cooking', tov: 'to cook', rest: 'healthy meals at home' },
-          { v: 'jog', ing: 'jogging', tov: 'to jog', rest: 'in the park every morning' },
-          { v: 'study', ing: 'studying', tov: 'to study', rest: 'abroad next year' },
-          { v: 'take', ing: 'taking', tov: 'to take', rest: 'photos along the coast' }
+          { v: 'read', ing: 'reading', tov: 'to read', s3: 'reads', rest: 'English novels before bed' },
+          { v: 'cook', ing: 'cooking', tov: 'to cook', s3: 'cooks', rest: 'healthy meals at home' },
+          { v: 'jog', ing: 'jogging', tov: 'to jog', s3: 'jogs', rest: 'in the park every morning' },
+          { v: 'study', ing: 'studying', tov: 'to study', s3: 'studies', rest: 'abroad next year' },
+          { v: 'take', ing: 'taking', tov: 'to take', s3: 'takes', rest: 'photos along the coast' }
         ];
         const a = acts[Math.floor(seed / 2) % acts.length];
         return {
@@ -263,7 +275,7 @@
           sourceId: 'TW-34',
           sourceLabel: '會考文法｜TW-34 接 to V 還是 V-ing？',
           q: `${s.en} ${mv} ______ ${a.rest}.`,
-          options: isIng ? [a.ing, a.tov, a.v, `${a.v}s`] : [a.tov, a.ing, a.v, `${a.v}ed`],
+          options: isIng ? [a.ing, a.tov, a.v, a.s3] : [a.tov, a.ing, a.v, a.s3],
           answer: 0,
           explain: isIng
             ? `動詞 ${mv} 後面固定接動名詞 V-ing（${a.ing}）。`
@@ -348,10 +360,10 @@
       (seed) => {
         const s = SUBJECTS_3S[seed % SUBJECTS_3S.length];
         const forms = [
-          { q: `Never ______ ${s.en} seen such a breathtaking sunset before.`, ans: 'has', w: ['did', 'is', 'was'], why: 'Never 放句首引發倒裝，後面有過去分詞 seen，故用助動詞 has。' },
-          { q: `Rarely ______ ${s.en} complain about working overtime.`, ans: 'does', w: ['is', 'has', 'was'], why: 'Rarely 放句首倒裝，原形動詞 complain 需搭配現在式助動詞 does。' },
-          { q: `Little ______ ${s.en} realize how important that decision was.`, ans: 'did', w: ['was', 'has', 'does'], why: '句尾為過去式 was，Little 放句首倒裝搭配原形 realize 需用 did。' },
-          { q: `Not only ______ ${s.en} pass the exam, but ${s.pron} also won a scholarship.`, ans: 'did', w: ['was', 'has', 'does'], why: '後句為過去式 won，Not only 放句首倒裝接原形 pass 需用 did。' }
+          { q: `Never ______ ${mid(s.en)} seen such a breathtaking sunset before.`, ans: 'has', w: ['did', 'is', 'was'], why: 'Never 放句首引發倒裝，後面有過去分詞 seen，故用助動詞 has。' },
+          { q: `Rarely ______ ${mid(s.en)} complain about working overtime.`, ans: 'does', w: ['is', 'has', 'was'], why: 'Rarely 放句首倒裝，原形動詞 complain 需搭配現在式助動詞 does。' },
+          { q: `Little ______ ${mid(s.en)} realize how important that decision was.`, ans: 'did', w: ['was', 'has', 'does'], why: '句尾為過去式 was，Little 放句首倒裝搭配原形 realize 需用 did。' },
+          { q: `Not only ______ ${mid(s.en)} pass the exam, but ${s.pron} also won a scholarship.`, ans: 'did', w: ['was', 'has', 'does'], why: '後句為過去式 won，Not only 放句首倒裝接原形 pass 需用 did。' }
         ];
         const f = forms[Math.floor(seed / 3) % forms.length];
         return {
@@ -393,8 +405,8 @@
       (seed) => {
         const s = SUBJECTS_3S[seed % SUBJECTS_3S.length];
         const forms = [
-          { q: `If ${s.en} had left ten minutes earlier, ${s.pron} ______ the express train.`, ans: 'would have caught', w: ['would catch', 'will catch', 'caught'], why: '與過去事實相反的假設語氣：If + had + p.p., S + would have + p.p.。' },
-          { q: `______ ${s.en} known about the typhoon warning, ${s.pron} would have canceled the hike.`, ans: 'Had', w: ['If', 'Were', 'Should'], why: '省略 if 的過去假設倒裝句：Had + S + p.p., S + would have + p.p.。' },
+          { q: `If ${mid(s.en)} had left ten minutes earlier, ${s.pron} ______ the express train.`, ans: 'would have caught', w: ['would catch', 'will catch', 'caught'], why: '與過去事實相反的假設語氣：If + had + p.p., S + would have + p.p.。' },
+          { q: `______ ${mid(s.en)} known about the typhoon warning, ${s.pron} would have canceled the hike.`, ans: 'Had', w: ['If', 'Were', 'Should'], why: '省略 if 的過去假設倒裝句：Had + S + p.p., S + would have + p.p.。' },
           { q: `${s.en} wishes ${s.pron} ______ more time to travel around Europe right now.`, ans: 'had', w: ['has', 'will have', 'have'], why: 'wish 表「與現在事實相反的願望」，子句動詞退一步用過去式 had。' },
           { q: `If I ______ in ${s.poss} shoes, I would accept the internship offer immediately.`, ans: 'were', w: ['am', 'will be', 'have been'], why: '與現在事實相反的假設語氣，be 動詞正式考題一律用 were。' }
         ];
@@ -438,7 +450,7 @@
         const s = SUBJECTS_3S[seed % SUBJECTS_3S.length];
         const cases = [
           { id: 'TW-56', q: `${s.en} finds ______ difficult to wake up early on cold winter mornings.`, ans: 'it', w: ['that', 'this', 'what'], why: 'find / make / consider + 虛受詞 it + 形容詞 + to V 是學測超高頻句型，虛受詞只能用 it。' },
-          { id: 'TW-58', q: `Young ______ ${s.en} is, ${s.pron} handles international clients with great confidence.`, ans: 'as', w: ['although', 'despite', 'while'], why: '「形容詞／名詞 + as + S + V」為表讓步的倒裝句型（= Although S is young）。' },
+          { id: 'TW-58', q: `Young ______ ${mid(s.en)} is, ${s.pron} handles international clients with great confidence.`, ans: 'as', w: ['although', 'despite', 'while'], why: '「形容詞／名詞 + as + S + V」為表讓步的倒裝句型（= Although S is young）。' },
           { id: 'TW-62', q: `______ finishes the puzzle first will receive a special prize.`, ans: 'Whoever', w: ['No matter who', 'Whomever', 'Anyone'], why: '空格引導名詞子句當整句的主詞，只能用複合關代 Whoever，不可用只能引導副詞子句的 No matter who。' },
           { id: 'TW-60', q: `Not all of the applicants passed the interview; some of them ______ still waiting for feedback.`, ans: 'are', w: ['is', 'was', 'has'], why: 'Not all 是「部分否定（並非全部）」，複數 some of them 搭配複數動詞 are。' },
           { id: 'TW-63', q: `The science teacher explained that light ______ much faster than sound.`, ans: 'travels', w: ['traveled', 'was traveling', 'had traveled'], why: '「光速比音速快」是永恆不變的客觀真理，即使主要動詞為過去式 explained，子句仍維持現在簡單式 travels。' }
@@ -488,11 +500,11 @@
       (seed) => {
         const s = SUBJECTS_3S[seed % SUBJECTS_3S.length];
         const items = [
-          { q: `It ______ ${s.en} forty minutes to commute to the office by MRT every day.`, ans: 'takes', w: ['spends', 'costs', 'uses'], why: '虛主詞 It 當主詞表「花時間做某事」固定用 It takes + 人 + 時間 + to V。' },
+          { q: `It ______ ${mid(s.en)} forty minutes to commute to the office by MRT every day.`, ans: 'takes', w: ['spends', 'costs', 'uses'], why: '虛主詞 It 當主詞表「花時間做某事」固定用 It takes + 人 + 時間 + to V。' },
           { q: `${s.en} ______ two hours practicing English speaking every weekend.`, ans: 'spends', w: ['takes', 'costs', 'pays'], why: '「人」當主詞且後接 V-ing，花時間必須用 spend（人 + spend + 時間 + V-ing）。' },
           { q: `The newly renovated library is well worth ______.`, ans: 'visiting', w: ['to visit', 'visited', 'visit'], why: 'be worth + V-ing（值得…）是 GEPT 中級與中高級必考慣用語，不可接 to V。' },
           { q: `${s.en} is used to ______ early for morning workouts now.`, ans: 'getting up', w: ['get up', 'got up', 'gets up'], why: 'be used to + V-ing 表「現在習慣於…」；used to + 原形 V 才是「過去曾經」。' },
-          { q: `No sooner had ${s.en} arrived at the station ______ the train departed.`, ans: 'than', w: ['when', 'then', 'that'], why: 'No sooner ... than（一…就…）是 GEPT 中高級必考固定搭配。' }
+          { q: `No sooner had ${mid(s.en)} arrived at the station ______ the train departed.`, ans: 'than', w: ['when', 'then', 'that'], why: 'No sooner ... than（一…就…）是 GEPT 中高級必考固定搭配。' }
         ];
         const it = items[Math.floor(seed / 2) % items.length];
         return {
@@ -661,9 +673,121 @@
     ]
   };
 
-  // 額外從全站 413 張心智圖的真實例句中動態抽取考點克漏字，確保題海可無限擴張至數千題
-  function buildFromMindmapPool(track, excludeUids, needCount) {
-    const out = [];
+  // =========================================================================
+  // 題庫組裝：把模板題與 413 張心智圖例句題全部展開，依「題目文字」去重
+  // （同一份考卷、以及「已出過」紀錄都用題目文字判斷，不會再出現一模一樣的題目）
+  // =========================================================================
+  function textKey(qText) {
+    const norm = String(qText || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    let h = 5381;
+    for (let i = 0; i < norm.length; i++) h = ((h << 5) + h + norm.charCodeAt(i)) | 0;
+    return 'q' + (h >>> 0).toString(36) + norm.length.toString(36);
+  }
+
+  const TEMPLATE_SEED_RANGE = 2400;
+
+  // 干擾選項：同一類功能字互相干擾（介系詞配介系詞、連接詞配連接詞……）
+  const WORD_CLASSES = [
+    ['in', 'on', 'at', 'by', 'for', 'with', 'from', 'to', 'of', 'about', 'into', 'during', 'until', 'through', 'over', 'under', 'between', 'among', 'without', 'within', 'across', 'along', 'toward', 'against'],
+    ['although', 'though', 'because', 'since', 'while', 'unless', 'if', 'whereas', 'once', 'as soon as', 'so that', 'even though', 'as long as', 'in case', 'before', 'after', 'when'],
+    ['however', 'therefore', 'moreover', 'nevertheless', 'otherwise', 'instead', 'meanwhile', 'furthermore', 'besides', 'thus'],
+    ['despite', 'in spite of', 'because of', 'due to', 'instead of', 'thanks to', 'according to'],
+    ['who', 'whom', 'whose', 'which', 'that', 'what', 'where', 'when', 'why', 'how', 'whoever', 'whatever', 'whichever'],
+    ['can', 'could', 'may', 'might', 'must', 'should', 'would', 'will', 'shall', 'have to', 'had better', 'ought to', 'need to', 'used to'],
+    ['is', 'am', 'are', 'was', 'were', 'be', 'been', 'being', 'has', 'have', 'had', 'do', 'does', 'did'],
+    ['a', 'an', 'the', 'some', 'any', 'much', 'many', 'few', 'a few', 'little', 'a little', 'each', 'every', 'both', 'either', 'neither']
+  ];
+  // 可以互換、同時成立的字不能互當干擾選項
+  const INTERCHANGEABLE = [
+    ['which', 'that'], ['who', 'that'], ['who', 'whom'], ['although', 'though', 'even though'],
+    ['because', 'since'], ['must', 'have to'], ['may', 'might', 'could'], ['will', 'shall'],
+    ['while', 'whereas'], ['however', 'nevertheless'], ['despite', 'in spite of'],
+    ['because of', 'due to'], ['moreover', 'furthermore', 'besides'], ['therefore', 'thus'],
+    ['a few', 'some'], ['a little', 'some'], ['when', 'once', 'as soon as', 'after'],
+    ['since', 'as', 'now that', 'because'], ['if', 'as long as'], ['can', 'could'], ['should', 'ought to']
+  ];
+  const FALLBACK_DISTRACTORS = ['since', 'during', 'although', 'despite', 'unless', 'which', 'whose', 'must', 'would'];
+
+  function wordShape(token) {
+    const t = token.toLowerCase();
+    if (/ing$/.test(t)) return 'ing';
+    if (/ed$/.test(t)) return 'ed';
+    if (/ly$/.test(t)) return 'ly';
+    if (/(tion|sion|ment|ness|ity)$/.test(t)) return 'noun';
+    return 'other';
+  }
+
+  function pickDistractors(ans, sentence, sameMapTokens, globalTokens, globalOriginal) {
+    const ansL = ans.toLowerCase();
+    const sentL = ' ' + sentence.toLowerCase().replace(/[^a-z'\s-]/g, ' ').replace(/\s+/g, ' ') + ' ';
+    const banned = new Set([ansL]);
+    INTERCHANGEABLE.forEach((grp) => {
+      if (grp.includes(ansL)) grp.forEach((w) => banned.add(w));
+    });
+    const ok = (w) => {
+      const wl = w.toLowerCase();
+      if (banned.has(wl)) return false;
+      if (sameMapTokens.has(wl)) return false; // 同一張圖的考點字常常也說得通，不拿來當錯誤選項
+      if (sentL.includes(` ${wl} `)) return false;
+      return true;
+    };
+
+    let pool = [];
+    const cls = WORD_CLASSES.find((c) => c.includes(ansL));
+    if (cls) {
+      pool = shuffle(cls.filter(ok));
+    } else {
+      // 片語答案：把其中的功能字換成同類字（must wear → should wear / can wear），最像真正考題
+      const words = ansL.split(/\s+/);
+      const origWords = ans.split(/\s+/);
+      const variants = [];
+      words.forEach((w, wi) => {
+        const c = WORD_CLASSES.find((cl) => cl.includes(w));
+        if (!c || words.length === 1) return;
+        const bannedHere = new Set([w]);
+        INTERCHANGEABLE.forEach((grp) => {
+          if (grp.includes(w)) grp.forEach((x) => bannedHere.add(x));
+        });
+        c.filter((x) => !bannedHere.has(x)).forEach((x) => {
+          const v = origWords.length === words.length ? origWords.slice() : words.slice();
+          v[wi] = x;
+          variants.push(v.join(' '));
+        });
+      });
+      const wc = words.length;
+      const shape = wordShape(ansL);
+      const sameShape = globalTokens.filter(
+        (t) =>
+          /^[a-z][a-z' ]*[a-z]$/.test(t) &&
+          t.split(/\s+/).length === wc &&
+          wordShape(t) === shape &&
+          ok(t) &&
+          !WORD_CLASSES.some((c) => c.includes(t))
+      );
+      pool = [...shuffle(variants.filter(ok)).slice(0, 2), ...shuffle(sameShape).map((t) => globalOriginal.get(t) || t)];
+    }
+    const picked = [];
+    for (const w of pool) {
+      if (picked.length >= 3) break;
+      if (!picked.includes(w)) picked.push(w);
+    }
+    for (const w of shuffle(FALLBACK_DISTRACTORS)) {
+      if (picked.length >= 3) break;
+      if (ok(w) && !picked.includes(w)) picked.push(w);
+    }
+    if (picked.length < 3) return null;
+    const cap = /^[A-Z]/.test(ans);
+    const atStart = /^\s*______/.test(sentence);
+    return picked.map((w) => {
+      if (cap && atStart) return w.charAt(0).toUpperCase() + w.slice(1);
+      if (!cap && /^[A-Z][a-z]/.test(w) && !/^I\b/.test(w) && WORD_CLASSES.some((c) => c.includes(w.toLowerCase().split(' ')[0]))) {
+        return w.charAt(0).toLowerCase() + w.slice(1);
+      }
+      return w;
+    });
+  }
+
+  function mindmapCards(track) {
     const pools = [];
     if (track === 'all' || track === 'cap' || track === 'gsat') {
       pools.push({ colKey: 'tw55', cat: window.TW_CATALOG || [], data: window.TW_MINDMAP_DATA || {} });
@@ -671,16 +795,9 @@
     if (track === 'all' || track === 'gept' || track === 'cambridge') {
       pools.push({ colKey: 'exam40', cat: window.EXAM_CATALOG || [], data: window.EXAM_MINDMAP_DATA || {} });
     }
-    if (track === 'all' || track === 'cap' || track === 'gsat' || track === 'gept' || track === 'cambridge') {
-      pools.push({ colKey: 'cefr', cat: window.MINDMAP_CATALOG || [], data: window.MINDMAP_DATA || {} });
-    }
+    pools.push({ colKey: 'cefr', cat: window.MINDMAP_CATALOG || [], data: window.MINDMAP_DATA || {} });
 
-    const distractorsBase = [
-      'since', 'for', 'during', 'while', 'although', 'despite', 'unless', 'however',
-      'which', 'who', 'where', 'whose', 'what', 'that', 'must', 'should', 'would', 'had'
-    ];
-
-    const allCards = [];
+    const cards = [];
     pools.forEach((p) => {
       p.cat.forEach((item) => {
         if (track === 'cap' && p.colKey === 'cefr' && !['A1', 'A2'].includes(item.level)) return;
@@ -688,155 +805,229 @@
         if (track === 'gept' && p.colKey === 'exam40' && !['E1', 'E2', 'E3'].includes(item.level)) return;
         if (track === 'cambridge' && p.colKey === 'exam40' && !['E4', 'E5'].includes(item.level)) return;
         const m = p.data[item.id];
-        if (m) allCards.push({ item, m, colKey: p.colKey });
+        if (m) cards.push({ item, m, colKey: p.colKey });
       });
     });
+    return cards;
+  }
 
-    const shuffledCards = shuffle(allCards);
-    for (const { item, m, colKey } of shuffledCards) {
-      if (out.length >= needCount) break;
-      // 優先從例句找 ==...== 挖空，否則用 mistake 排雷題
-      const branches = shuffle(m.branches || []);
-      let added = false;
+  function stripMk(s) {
+    return String(s || '').replace(/==(.+?)==/g, '$1');
+  }
 
-      for (const b of branches) {
-        for (const ex of shuffle(b.examples || [])) {
+  // 從心智圖例句展開所有可出的題目（每張圖一組）
+  function buildMindmapGroups(track) {
+    const cards = mindmapCards(track);
+    const globalSet = new Set();
+    const globalOriginal = new Map();
+    const perCard = cards.map(({ m }) => {
+      const set = new Set();
+      (m.branches || []).forEach((b) =>
+        (b.examples || []).forEach((ex) => {
+          const mm = String(ex.en || '').match(/==([^=]{2,26})==/g) || [];
+          mm.forEach((x) => {
+            const orig = x.replace(/==/g, '').trim();
+            const t = orig.toLowerCase();
+            set.add(t);
+            globalSet.add(t);
+            if (!globalOriginal.has(t)) globalOriginal.set(t, orig);
+          });
+        })
+      );
+      return set;
+    });
+    const globalTokens = Array.from(globalSet);
+
+    return cards.map(({ item, m, colKey }, ci) => {
+      const trackLabel = colKey === 'tw55' ? '國高中特輯' : colKey === 'exam40' ? 'GEPT／劍橋' : `CEFR ${item.level}`;
+      const base = { track: trackLabel, sourceCol: colKey, sourceId: item.id, sourceLabel: `${item.id} · ${item.title}` };
+      const qs = [];
+      (m.branches || []).forEach((b) => {
+        (b.examples || []).forEach((ex) => {
           const rawEn = String(ex.en || '');
           const match = rawEn.match(/==([^=]{2,26})==/);
-          if (match) {
-            const ans = match[1].trim();
-            const uid = `mm-cloze-${item.id}-${ans.toLowerCase()}-${rawEn.length}`;
-            if (excludeUids.has(uid)) continue;
-            const blanked = rawEn.replace(/==([^=]{2,26})==/, '______').replace(/==(.+?)==/g, '$1');
-            const zh = String(ex.zh || '').replace(/==(.+?)==/g, '$1');
-            const dList = shuffle(distractorsBase.filter((d) => d.toLowerCase() !== ans.toLowerCase())).slice(0, 3);
-            excludeUids.add(uid);
-            out.push(
-              buildChoice({
-                uid,
-                track: colKey === 'tw55' ? '國高中特輯' : colKey === 'exam40' ? 'GEPT／劍橋' : `CEFR ${item.level}`,
-                sourceCol: colKey,
-                sourceId: item.id,
-                sourceLabel: `${item.id} · ${item.title}`,
-                q: `【語境克漏字】「${blanked}」（中文：${zh}）`,
-                options: [ans, ...dList],
-                answer: 0,
-                explain: `正確答案為「${ans}」。完整句：${blanked.replace('______', ans)}（出自【${b.title}】）。`
-              })
-            );
-            added = true;
-            break;
-          }
-        }
-        if (added) break;
-      }
-
-      if (!added && m.mistake && m.mistake.wrong && m.mistake.right) {
-        const uid = `mm-err-${item.id}`;
-        if (excludeUids.has(uid)) continue;
-        const rightStr = String(m.mistake.right).replace(/==(.+?)==/g, '$1');
-        const wrongStr = String(m.mistake.wrong).replace(/==(.+?)==/g, '$1');
+          if (!match) return;
+          const ans = match[1].trim();
+          const blanked = stripMk(rawEn.replace(/==([^=]{2,26})==/, '______'));
+          const zh = stripMk(ex.zh);
+          const qText = `【語境克漏字】「${blanked}」（中文：${zh}）`;
+          qs.push({ qText, make: () => {
+            const d = pickDistractors(ans, blanked, perCard[ci], globalTokens, globalOriginal);
+            if (!d) return null;
+            return {
+              ...base,
+              q: qText,
+              options: [ans, ...d],
+              answer: 0,
+              explain: `正確答案為「${ans}」。完整句：${blanked.replace('______', ans)}（出自【${b.title}】）。`
+            };
+          } });
+        });
+      });
+      if (m.mistake && m.mistake.wrong && m.mistake.right) {
+        const rightStr = stripMk(m.mistake.right);
+        const wrongStr = stripMk(m.mistake.wrong);
         const exList = [];
         (m.branches || []).forEach((b) =>
           (b.examples || []).forEach((ex) => {
-            const clean = String(ex.en || '').replace(/==(.+?)==/g, '$1');
+            const clean = stripMk(ex.en);
             if (clean && clean !== rightStr && clean !== wrongStr) exList.push(clean);
           })
         );
-        const others = shuffle(exList).slice(0, 2);
-        if (others.length >= 2) {
-          excludeUids.add(uid);
-          out.push(
-            buildChoice({
-              uid,
-              track: colKey === 'tw55' ? '國高中特輯' : colKey === 'exam40' ? 'GEPT／劍橋' : `CEFR ${item.level}`,
-              sourceCol: colKey,
-              sourceId: item.id,
-              sourceLabel: `${item.id} · ${item.title}`,
-              q: `【常見錯誤排雷】關於「${item.title}」，下列哪一句是正確且道地的英文？`,
-              options: [rightStr, wrongStr, ...others],
-              answer: 0,
-              explain: `正確為「${rightStr}」。${String(m.mistake.why || '').replace(/==(.+?)==/g, '$1')}`
-            })
-          );
+        if (exList.length >= 2) {
+          const qText = `【常見錯誤排雷】關於「${item.title}」，下列哪一句是正確且道地的英文？`;
+          qs.push({ qText, make: () => ({
+            ...base,
+            q: qText,
+            options: [rightStr, wrongStr, ...shuffle(exList).slice(0, 2)],
+            answer: 0,
+            explain: `正確為「${rightStr}」。${stripMk(m.mistake.why)}`
+          }) });
+        }
+      }
+      return qs.map((x) => ({ make: x.make, key: textKey(x.qText) }));
+    });
+  }
+
+  // 模板題全部展開並依題目文字去重
+  function buildTemplateGroups(track) {
+    const activeTracks = track === 'all' ? ['cap', 'gsat', 'gept', 'cambridge'] : [track];
+    const fns = activeTracks.flatMap((t) => GENERATORS[t] || []);
+    return fns.map((fn) => {
+      const seenKeys = new Set();
+      const list = [];
+      for (let seed = 0; seed < TEMPLATE_SEED_RANGE; seed++) {
+        const q = fn(seed);
+        if (!q) continue;
+        const k = textKey(q.q);
+        if (seenKeys.has(k)) continue;
+        seenKeys.add(k);
+        list.push({ ...q, uid: k });
+      }
+      return list;
+    });
+  }
+
+  const poolCache = {};
+  function getTrackPool(track) {
+    if (poolCache[track]) return poolCache[track];
+    const templateGroups = buildTemplateGroups(track);
+    const mmGroups = buildMindmapGroups(track);
+    // 跨組去重（同一句題幹在不同模板／不同圖出現時只算一題）
+    const allKeys = new Set();
+    const dedupe = (arr, getKey) =>
+      arr.filter((x) => {
+        const k = getKey(x);
+        if (allKeys.has(k)) return false;
+        allKeys.add(k);
+        return true;
+      });
+    const tGroups = templateGroups.map((g) => dedupe(g, (q) => q.uid)).filter((g) => g.length);
+    const mGroups = mmGroups.map((g) => dedupe(g, (e) => e.key)).filter((g) => g.length);
+    const total = tGroups.reduce((s, g) => s + g.length, 0) + mGroups.reduce((s, g) => s + g.length, 0);
+    poolCache[track] = { tGroups, mGroups, total };
+    return poolCache[track];
+  }
+
+  // 從多組題目中輪流抽題（讓每個文法點、每張圖平均出現），略過已用過的題目
+  function roundRobinPick(groups, need, isUsed, keyOf) {
+    const out = [];
+    const queues = shuffle(groups).map((g) => shuffle(g));
+    let progress = true;
+    while (out.length < need && progress) {
+      progress = false;
+      for (const q of queues) {
+        if (out.length >= need) break;
+        while (q.length) {
+          const cand = q.pop();
+          const k = keyOf(cand);
+          if (isUsed(k)) continue;
+          out.push(cand);
+          progress = true;
+          break;
         }
       }
     }
-
     return out;
   }
 
   /**
-   * 產生指定軌道與題數的「全新不重複」考卷
+   * 產生指定軌道與題數的考卷：同一份考卷內題目文字絕不重複；
+   * 優先出「還沒出過」的題目，整個題庫出完一輪才會重新開始。
    * @param {string} track - 'all' | 'cap' | 'gsat' | 'gept' | 'cambridge'
    * @param {number} count - 10 | 20 | 50 | 200
-   * @returns {{ questions: Array, seenTotal: number, resetNotice: boolean }}
+   * @returns {{ questions: Array, seenTotal: number, poolTotal: number, resetNotice: boolean }}
    */
   function generateFreshExam(track, count) {
-    const seen = loadSeenSet();
-    const excludeUids = new Set(seen);
-    const activeTracks = track === 'all' ? ['cap', 'gsat', 'gept', 'cambridge'] : [track];
-    const fns = activeTracks.flatMap((t) => GENERATORS[t] || []);
+    const pool = getTrackPool(track);
+    let seen = loadSeenSet();
+    const inExam = new Set();
+    const picked = [];
 
-    const questions = [];
-    let attempts = 0;
-    const maxAttempts = count * 18;
-    const baseSeed = Math.floor(Math.random() * 10000);
+    const fill = (useSeen) => {
+      const need = count - picked.length;
+      if (need <= 0) return;
+      const isUsed = (k) => inExam.has(k) || (useSeen && seen.has(k));
+      const templateNeed = Math.min(need, Math.ceil(need * 0.65));
+      const tPick = roundRobinPick(pool.tGroups, templateNeed, isUsed, (q) => q.uid);
+      tPick.forEach((q) => {
+        inExam.add(q.uid);
+        picked.push(buildChoice(q));
+      });
+      const mPick = roundRobinPick(pool.mGroups, count - picked.length, isUsed, (e) => e.key);
+      mPick.forEach((e) => {
+        const q = e.make();
+        if (!q) return;
+        inExam.add(e.key);
+        picked.push(buildChoice({ ...q, uid: e.key }));
+      });
+      // 心智圖題不夠時再用模板題補滿
+      if (picked.length < count) {
+        roundRobinPick(pool.tGroups, count - picked.length, isUsed, (q) => q.uid).forEach((q) => {
+          inExam.add(q.uid);
+          picked.push(buildChoice(q));
+        });
+      }
+    };
 
-    // 第一階段：優先用參數化文法模板生成高仿真題（約佔 65%）
-    const templateTarget = Math.min(count, Math.ceil(count * 0.65));
-    while (questions.length < templateTarget && attempts < maxAttempts && fns.length) {
-      const fn = fns[(baseSeed + attempts) % fns.length];
-      const seed = baseSeed + attempts * 7 + Math.floor(Math.random() * 13);
-      const q = fn(seed);
-      attempts++;
-      if (!q || excludeUids.has(q.uid)) continue;
-      excludeUids.add(q.uid);
-      questions.push(buildChoice(q));
-    }
-
-    // 第二階段：從 413 張心智圖語境池補齊剩餘題數（確保 200 題也能輕鬆出滿且全部不重複！）
-    if (questions.length < count) {
-      const extra = buildFromMindmapPool(track, excludeUids, count - questions.length);
-      extra.forEach((q) => questions.push(q));
-    }
-
-    // 若使用者已經刷穿數千題導致新題不足，自動清空舊紀錄並重新補滿
+    fill(true);
     let resetNotice = false;
-    if (questions.length < count) {
+    if (picked.length < count) {
+      // 這個考試類型的題目都出過了：清掉這個題庫的紀錄，從頭再來一輪
       resetNotice = true;
-      seen.clear();
-      const freshExclude = new Set(questions.map((q) => q.uid));
-      let a2 = 0;
-      while (questions.length < count && a2 < count * 12 && fns.length) {
-        const fn = fns[(baseSeed + a2) % fns.length];
-        const q = fn(baseSeed + a2 * 11);
-        a2++;
-        if (!q || freshExclude.has(q.uid)) continue;
-        freshExclude.add(q.uid);
-        questions.push(buildChoice(q));
-      }
-      if (questions.length < count) {
-        const extra2 = buildFromMindmapPool(track, freshExclude, count - questions.length);
-        extra2.forEach((q) => questions.push(q));
-      }
+      const trackKeys = new Set();
+      pool.tGroups.forEach((g) => g.forEach((q) => trackKeys.add(q.uid)));
+      pool.mGroups.forEach((g) => g.forEach((e) => trackKeys.add(e.key)));
+      seen = new Set(Array.from(seen).filter((k) => !trackKeys.has(k)));
+      fill(false);
     }
 
-    // 紀錄本次抽出的新題指紋，確保「下一輪」完全不重複
-    questions.forEach((q) => {
-      if (q.uid) seen.add(q.uid);
-    });
+    picked.forEach((q) => seen.add(q.uid));
     saveSeenSet(seen);
 
     return {
-      questions: shuffle(questions).slice(0, count),
-      seenTotal: seen.size,
+      questions: shuffle(picked).slice(0, count),
+      seenTotal: countSeenInTrack(track, seen),
+      poolTotal: pool.total,
       resetNotice
     };
   }
 
-  function getSeenCount() {
-    return loadSeenSet().size;
+  function countSeenInTrack(track, seenSet) {
+    const pool = getTrackPool(track);
+    const s = seenSet || loadSeenSet();
+    let n = 0;
+    pool.tGroups.forEach((g) => g.forEach((q) => { if (s.has(q.uid)) n++; }));
+    pool.mGroups.forEach((g) => g.forEach((e) => { if (s.has(e.key)) n++; }));
+    return n;
+  }
+
+  function getSeenCount(track) {
+    return countSeenInTrack(track || 'all');
+  }
+
+  function getPoolSize(track) {
+    return getTrackPool(track || 'all').total;
   }
 
   function resetSeenHistory() {
@@ -920,6 +1111,7 @@
   window.EXAM_GENERATOR = {
     generateFreshExam,
     getSeenCount,
+    getPoolSize,
     resetSeenHistory,
     OFFICIAL_RESOURCES
   };

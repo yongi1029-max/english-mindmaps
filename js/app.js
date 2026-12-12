@@ -102,6 +102,7 @@
     status: 'all', // all | review | learned | unseen
     query: '',
     activeMapId: null,
+    navIds: null, // 閱讀時上一張／下一張依序走的清單（跟著目錄篩選）
     highlightEnabled: true,
     maskMode: 'off', // off | en | zh
     progress: loadProgress(),
@@ -215,6 +216,9 @@
     if (state.wrongBook.length !== before) {
       saveWrongBook(state.wrongBook);
       updateWrongBookButton();
+      if (el.btnNewMockExam && el.btnNewMockExam.dataset.mode === 'clear-wrong' && el.mockExamTitle) {
+        el.mockExamTitle.textContent = `🔥 專屬錯題本重測（目前累積 ${state.wrongBook.length} 題 · 答對自動移出）`;
+      }
       return true;
     }
     return false;
@@ -261,25 +265,25 @@
     state.collection = key;
     state.level = 'ALL';
     state.category = '全部';
-    state.query = '';
-    el.searchInput.value = '';
+    state.navIds = null;
+    // 搜尋字保留，換館後可直接看到同一個關鍵字在新館的結果
 
     el.collectionSwitcher.querySelectorAll('.collection-tab').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.collection === key);
     });
 
-    if (!skipRender) {
-      renderLevelTabs();
-      renderLevelBanner();
-      renderCategoryFilters();
-      renderCatalogGrid();
-    }
+    // 一律重畫目錄（即使目前在閱讀畫面），避免列印按鈕等文字停在上一館的數字
+    renderLevelTabs();
+    renderLevelBanner();
+    renderCategoryFilters();
+    renderCatalogGrid();
   }
 
   // 渲染分級／模組分頁列
   function renderLevelTabs() {
     const col = getActiveCollection();
-    const allCount = col.catalog.length;
+    const inCategory = (c) => state.category === '全部' || c.category === state.category;
+    const allCount = col.catalog.filter(inCategory).length;
     const isTw = col.key === 'tw55';
     const isExam = col.key === 'exam40';
     const allColor = isTw ? '#92400e' : isExam ? '#4338ca' : '#0f172a';
@@ -290,7 +294,7 @@
       ...Object.values(col.groups).map((g) => ({
         code: g.code,
         label: isTw || isExam ? g.name : `${g.code} ${g.name}`,
-        count: col.catalog.filter((c) => c.level === g.code).length,
+        count: col.catalog.filter((c) => c.level === g.code && inCategory(c)).length,
         color: g.color
       }))
     ];
@@ -314,6 +318,7 @@
         state.level = btn.dataset.level;
         renderLevelTabs();
         renderLevelBanner();
+        renderCategoryFilters();
         renderCatalogGrid();
       });
     });
@@ -361,12 +366,13 @@
   // 渲染分類篩選
   function renderCategoryFilters() {
     const col = getActiveCollection();
+    const inLevel = col.catalog.filter((c) => state.level === 'ALL' || c.level === state.level);
     el.categoryFilters.innerHTML = col.categories
       .map((cat) => {
         const count =
           cat === '全部'
-            ? col.catalog.length
-            : col.catalog.filter((c) => c.category === cat).length;
+            ? inLevel.length
+            : inLevel.filter((c) => c.category === cat).length;
         return `
           <button type="button" class="cat-chip ${state.category === cat ? 'active' : ''}" data-cat="${cat}">
             ${cat} (${count})
@@ -379,9 +385,16 @@
       btn.addEventListener('click', () => {
         state.category = btn.dataset.cat;
         renderCategoryFilters();
+        renderLevelTabs();
         renderCatalogGrid();
       });
     });
+  }
+
+  function matchesQuery(item, q) {
+    if (!q) return true;
+    const hay = `${item.id} ${item.title} ${item.centerLabel} ${item.category} ${item.level}`.toLowerCase();
+    return hay.includes(q);
   }
 
   // 取得篩選後清單
@@ -395,10 +408,7 @@
       if (state.status === 'learned' && st !== 'learned') return false;
       if (state.status === 'review' && st !== 'review') return false;
       if (state.status === 'unseen' && st !== 'unseen') return false;
-      if (q) {
-        const hay = `${item.id} ${item.title} ${item.centerLabel} ${item.category} ${item.level}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
+      if (!matchesQuery(item, q)) return false;
       return true;
     });
   }
@@ -412,6 +422,27 @@
     const readyInView = readyItems.length;
 
     el.resultsMeta.textContent = `顯示 ${items.length} 張心智圖（點擊卡片即可閱讀、語音朗讀、隨堂測驗與列印 A4 PDF）`;
+    const q = state.query.trim().toLowerCase();
+    if (q) {
+      const otherHits = Object.values(COLLECTIONS)
+        .filter((c) => c.key !== col.key)
+        .map((c) => ({ key: c.key, name: c.name, n: c.catalog.filter((it) => matchesQuery(it, q)).length }))
+        .filter((h) => h.n > 0);
+      if (otherHits.length) {
+        const span = document.createElement('span');
+        span.className = 'other-hits';
+        span.append(' ・ 其他館也找到：');
+        otherHits.forEach((h) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'btn-mini';
+          b.textContent = `${h.name} ${h.n} 張 →`;
+          b.addEventListener('click', () => switchCollection(h.key));
+          span.append(b, ' ');
+        });
+        el.resultsMeta.append(span);
+      }
+    }
 
     const scopeLabel =
       state.level === 'ALL'
@@ -423,13 +454,13 @@
         : ` ${isTw || col.key === 'exam40' ? col.groups[state.level].name : state.level} `;
     el.btnPrintFiltered.textContent = `列印${scopeLabel.trim()} (${readyInView} 張 PDF)`;
     el.btnPrintFiltered.disabled = readyInView === 0;
-    el.btnMockExam.textContent = '🏆 無限題庫模擬考';
+    el.btnMockExam.textContent = '🏆 題庫模擬考';
     el.btnMockExam.disabled = false;
 
     if (items.length === 0) {
       el.catalogGrid.innerHTML = `
         <div style="grid-column:1/-1;text-align:center;padding:48px 16px;color:#64748b;background:#fff;border-radius:12px;border:1px dashed #cbd5e1;">
-          找不到符合條件的心智圖，請調整搜尋關鍵字或篩選條件。
+          找不到符合條件的心智圖，請調整搜尋關鍵字或篩選條件${q ? '（上方若有「其他館也找到」，可直接點過去）' : ''}。
         </div>
       `;
       return;
@@ -472,7 +503,9 @@
     el.catalogGrid.querySelectorAll('.topic-card').forEach((card) => {
       card.addEventListener('click', () => {
         const id = card.dataset.id;
-        if (col.data[id]) openReader(id);
+        if (!col.data[id]) return;
+        state.navIds = items.filter((i) => Boolean(col.data[i.id])).map((i) => i.id);
+        openReader(id);
       });
     });
   }
@@ -948,7 +981,7 @@
         const actionBtns = [];
         if (q.sourceId) {
           actionBtns.push(
-            `<button type="button" class="btn-mini" data-review-id="${q.sourceId}">⭐ 加入待複習</button>`
+            reviewButtonHtml(q.sourceId)
           );
           if (opts.allowJump) {
             actionBtns.push(
@@ -1057,7 +1090,7 @@
             const actionBtns = [];
             if (q.sourceId) {
               actionBtns.push(
-                `<button type="button" class="btn-mini" data-review-id="${q.sourceId}">⭐ 加入待複習</button>`
+                reviewButtonHtml(q.sourceId)
               );
               if (opts.allowJump) {
                 actionBtns.push(
@@ -1081,6 +1114,16 @@
       if (retryBtn && opts.onRetry) {
         retryBtn.addEventListener('click', opts.onRetry);
       }
+    }
+
+    // 「加入待複習」按鈕：已學會的圖不會被悄悄改掉，按鈕會寫清楚是「改回待複習」
+    function reviewButtonHtml(id) {
+      const st = state.progress[id];
+      if (st === 'review') {
+        return `<button type="button" class="btn-mini" data-review-id="${id}" disabled>⭐ 已在待複習</button>`;
+      }
+      const label = st === 'learned' ? '⭐ 改回待複習（目前標記已學會）' : '⭐ 加入待複習';
+      return `<button type="button" class="btn-mini" data-review-id="${id}">${label}</button>`;
     }
 
     function bindExplainActions(expEl) {
@@ -1128,7 +1171,7 @@
     if (!el.officialResourcesPanel || !list.length) return;
     el.officialResourcesPanel.innerHTML = `
       <h3 style="font-size:15px;font-weight:800;color:#0f172a;">📚 官方免費考古題與英聽下載專區（會考・學測・英聽・GEPT・劍橋）</h3>
-      <p style="font-size:12.5px;color:#64748b;margin-top:3px;">以下連結全部連到各考試主辦單位的官方網站，原卷 PDF、聽力音檔與參考答案都可免費下載。建議流程：<strong>寫一份官方原卷 → 對答案 → 回本站找對應心智圖複習 → 用無限題庫模擬考補強</strong>。</p>
+      <p style="font-size:12.5px;color:#64748b;margin-top:3px;">以下連結全部連到各考試主辦單位的官方網站，原卷 PDF、聽力音檔與參考答案都可免費下載。建議流程：<strong>寫一份官方原卷 → 對答案 → 回本站找對應心智圖複習 → 用題庫模擬考補強</strong>。</p>
       <div class="official-grid">
         ${list
           .map(
@@ -1162,15 +1205,22 @@
 
   function updateSeenMetaText(resetNotice) {
     if (!el.examSeenMeta || !window.EXAM_GENERATOR) return;
-    const seen = window.EXAM_GENERATOR.getSeenCount();
+    const track = el.examTrackSelect ? el.examTrackSelect.value : 'all';
+    if (track === 'filtered') {
+      el.examSeenMeta.textContent = '從目前目錄篩選出的心智圖隨堂題中抽題（每張圖抽 1 題）';
+      return;
+    }
+    const seen = window.EXAM_GENERATOR.getSeenCount(track);
+    const total = window.EXAM_GENERATOR.getPoolSize ? window.EXAM_GENERATOR.getPoolSize(track) : 0;
     el.examSeenMeta.textContent = resetNotice
-      ? `🎉 你已刷過整輪題庫！系統已自動重置並生成全新考卷（目前紀錄：${seen} 題）`
-      : `已累積刷過 ${seen} 題不重複新題（每輪完成後自動避開舊題，可無限刷題）`;
+      ? `🎉 這個題庫的 ${total} 題都出過一輪了，已從頭開始新一輪（本輪已出 ${seen} 題）`
+      : `這個題庫共 ${total} 題，已出過 ${seen} 題；會先出還沒出過的題目，全部出完一輪才重新開始`;
   }
 
   // 開啟獨立的「📚 官方免費考古題與英聽下載專區」
   function openOfficialDownloads() {
     stopSpeaking();
+    state.activeMapId = null;
     renderOfficialResources();
     el.catalogView.classList.add('hidden');
     el.readerView.classList.add('hidden');
@@ -1182,6 +1232,7 @@
   // 啟動「🔥 錯題本重測」模式
   function openWrongBookExam() {
     stopSpeaking();
+    state.activeMapId = null;
     if (!state.wrongBook.length) return;
     const picked = shuffle(state.wrongBook).slice(0, 20).map((q) => shuffleQuestionOptions(q));
 
@@ -1208,9 +1259,10 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  // 啟動「🏆 無限題庫模擬考中心」（支援 10 / 20 / 50 / 200 題防重複新題）
+  // 啟動「🏆 題庫模擬考中心」（支援 10 / 20 / 50 / 200 題，同卷不重複、優先出沒出過的題）
   function openMockExam() {
     stopSpeaking();
+    state.activeMapId = null;
     el.examConfigBar.classList.remove('hidden');
 
     const track = el.examTrackSelect ? el.examTrackSelect.value : 'all';
@@ -1241,17 +1293,17 @@
       examQuestions = res.questions;
       resetNotice = res.resetNotice;
       const trackNames = {
-        all: '四大考試綜合無限題庫',
-        cap: '國中教育會考無限題庫',
-        gsat: '高中學測無限題庫',
-        gept: 'GEPT 全民英檢無限題庫',
-        cambridge: '劍橋英檢無限題庫'
+        all: '四大考試綜合題庫',
+        cap: '國中教育會考題庫',
+        gsat: '高中學測題庫',
+        gept: 'GEPT 全民英檢題庫',
+        cambridge: '劍橋英檢題庫'
       };
-      headingLabel = `${trackNames[track] || '綜合模擬考'}（全新 ${examQuestions.length} 題不重複）`;
+      headingLabel = `${trackNames[track] || '綜合模擬考'}（本卷 ${examQuestions.length} 題，題目不重複）`;
     }
 
     el.mockExamTitle.textContent = `🏆 ${headingLabel}`;
-    el.btnNewMockExam.textContent = `🚀 開始全新一輪 (${count} 題新題)`;
+    el.btnNewMockExam.textContent = `🚀 再出一份新考卷 (${count} 題)`;
     el.btnNewMockExam.dataset.mode = 'mock';
 
     el.catalogView.classList.add('hidden');
@@ -1442,9 +1494,18 @@
   function openReader(mapId) {
     stopSpeaking();
     const col = getActiveCollection();
-    const readyItems = getReadyCatalogItems(col);
+    const allReady = getReadyCatalogItems(col);
+    if (!allReady.some((i) => i.id === mapId)) return;
+    // 上一張／下一張跟著「從目錄點進來時看到的清單」走；不在清單裡（例如從相關圖、網址跳進來）就用整館
+    if (!state.navIds || !state.navIds.includes(mapId)) {
+      const shown = getFilteredCatalog()
+        .filter((i) => Boolean(col.data[i.id]))
+        .map((i) => i.id);
+      state.navIds = shown.includes(mapId) ? shown : allReady.map((i) => i.id);
+    }
+    const isSubset = state.navIds.length < allReady.length;
+    const readyItems = state.navIds.map((id) => allReady.find((i) => i.id === id)).filter(Boolean);
     const idx = readyItems.findIndex((i) => i.id === mapId);
-    if (idx === -1) return;
 
     state.activeMapId = mapId;
     if (window.location.hash !== `#${mapId}`) {
@@ -1461,7 +1522,9 @@
 
     const item = readyItems[idx];
     const mapData = col.data[item.id];
-    el.readerCounter.textContent = `${item.id}（本館第 ${idx + 1} / ${readyItems.length} 張）`;
+    el.readerCounter.textContent = isSubset
+      ? `${item.id}（目前篩選第 ${idx + 1} / ${readyItems.length} 張）`
+      : `${item.id}（本館第 ${idx + 1} / ${readyItems.length} 張）`;
     el.btnPrevMap.disabled = idx === 0;
     el.btnNextMap.disabled = idx === readyItems.length - 1;
 
@@ -1504,6 +1567,7 @@
   function backToCatalog() {
     stopSpeaking();
     state.activeMapId = null;
+    state.navIds = null;
     if (window.location.hash) {
       try {
         history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -1610,7 +1674,7 @@
           <div class="dash-kpi-val" style="color:#b91c1c;">${wrongAll} 題</div>
         </div>
         <div class="dash-kpi">
-          <div class="dash-kpi-label">🏆 已刷不重複考題</div>
+          <div class="dash-kpi-label">🏆 題庫已出過的題目</div>
           <div class="dash-kpi-val" style="color:#4338ca;">${seenAll} 題</div>
         </div>
       </div>
@@ -1807,7 +1871,7 @@
   if (el.btnStartCustomExam) el.btnStartCustomExam.addEventListener('click', openMockExam);
   if (el.btnResetSeen) {
     el.btnResetSeen.addEventListener('click', () => {
-      if (window.EXAM_GENERATOR && confirm('確定要重置已刷題防重複紀錄嗎？')) {
+      if (window.EXAM_GENERATOR && confirm('確定要重置已出題紀錄嗎？（之後會重新從還沒出過的題目開始出）')) {
         window.EXAM_GENERATOR.resetSeenHistory();
         updateSeenMetaText(false);
       }
@@ -1830,6 +1894,10 @@
   el.modalBackdrop.addEventListener('click', (e) => {
     if (e.target === el.modalBackdrop) el.modalBackdrop.classList.add('hidden');
   });
+
+  if (el.examTrackSelect) {
+    el.examTrackSelect.addEventListener('change', () => updateSeenMetaText(false));
+  }
 
   el.searchInput.addEventListener('input', (e) => {
     state.query = e.target.value;
@@ -1894,15 +1962,15 @@
   });
 
   el.btnPrevMap.addEventListener('click', () => {
-    const readyItems = getReadyCatalogItems();
-    const idx = readyItems.findIndex((i) => i.id === state.activeMapId);
-    if (idx > 0) openReader(readyItems[idx - 1].id);
+    const ids = state.navIds || getReadyCatalogItems().map((i) => i.id);
+    const idx = ids.indexOf(state.activeMapId);
+    if (idx > 0) openReader(ids[idx - 1]);
   });
 
   el.btnNextMap.addEventListener('click', () => {
-    const readyItems = getReadyCatalogItems();
-    const idx = readyItems.findIndex((i) => i.id === state.activeMapId);
-    if (idx !== -1 && idx < readyItems.length - 1) openReader(readyItems[idx + 1].id);
+    const ids = state.navIds || getReadyCatalogItems().map((i) => i.id);
+    const idx = ids.indexOf(state.activeMapId);
+    if (idx !== -1 && idx < ids.length - 1) openReader(ids[idx + 1]);
   });
 
   el.btnPrintSingle.addEventListener('click', () => {
@@ -1929,7 +1997,13 @@
   });
 
   window.addEventListener('keydown', (e) => {
-    if (!state.activeMapId) return;
+    // 只在「單張心智圖閱讀」畫面才用方向鍵換張、Esc 回目錄；
+    // 模擬考、錯題本、官方考古題、彈出視窗與輸入框中一律不處理，避免作答到一半被切走
+    if (!state.activeMapId || el.readerView.classList.contains('hidden')) return;
+    if (el.modalBackdrop && !el.modalBackdrop.classList.contains('hidden')) return;
+    const tag = (e.target && e.target.tagName) || '';
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag) || (e.target && e.target.isContentEditable)) return;
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.key === 'ArrowLeft') el.btnPrevMap.click();
     if (e.key === 'ArrowRight') el.btnNextMap.click();
     if (e.key === 'Escape') backToCatalog();
