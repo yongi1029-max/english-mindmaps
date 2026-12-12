@@ -843,39 +843,77 @@
     saveSeenSet(new Set());
   }
 
-  // 四大官方免費考古題與聽力下載資源
+  // 官方免費考古題與聽力下載資源（連結皆為各考試主辦單位官網，2026-12 檢查）
+  // 每張卡片：url＝主要入口；links＝直達各級／各年度的官方頁面（可自行增減）
   const OFFICIAL_RESOURCES = [
     {
-      name: '國中教育會考（師大心測中心）',
-      badge: '歷屆閱讀＋英聽 MP3',
+      name: '國中教育會考（心測中心）',
+      badge: '歷屆閱讀＋英聽題本與音檔',
       color: '#1E8449',
-      desc: '官方免費下載歷年英語科閱讀試題本 PDF、英聽試題本、官方原始 MP3 音檔與參考答案。',
-      url: 'https://cap.rcpet.edu.tw/',
-      tip: '進入官網 → 點「歷屆試題」即可免費下載'
+      desc: '官方免費提供每年英語科「閱讀題本」、「聽力題本（含音檔壓縮檔）」與選擇題參考答案，可下載整份 ZIP 一次存好。',
+      url: 'https://cap.rcpet.edu.tw/examination.html',
+      urlLabel: '歷屆試題總覽 →',
+      tip: '先寫閱讀題本（60 分鐘）再做聽力（約 25 分鐘），對答案後把錯題對應的心智圖標成「⭐ 待複習」。',
+      links: [
+        { label: '113 年題本＋英聽音檔', url: 'https://cap.rcpet.edu.tw/113capexam.html' },
+        { label: '會考官網首頁', url: 'https://cap.rcpet.edu.tw/index.html' }
+      ]
     },
     {
-      name: '高中學測（大考中心 CEEC）',
-      badge: '歷屆試題＋評分原則',
+      name: '高中學測 英文考科（大考中心）',
+      badge: '歷年試題＋答案＋評分原則',
       color: '#1D6FA5',
-      desc: '官方免費下載歷年學測英文考科試題、答題卷、選擇題答案與非選擇題（翻譯／作文）評分標準。',
-      url: 'https://www.ceec.edu.tw/',
-      tip: '進入官網 → 學科能力測驗 → 歷年試題及答題卷'
+      desc: '83 學年度至今的學測試題全部免費下載：英文試題（PDF／Word）、答題卷、選擇題答案與翻譯、作文的非選擇題評分原則。',
+      url: 'https://www.ceec.edu.tw/xmfile?xsmsid=0J052424829869345634',
+      urlLabel: '歷年試題下載 →',
+      tip: '進入後在「科目」選「英文」即可只列英文卷；寫作務必對照「非選擇題評分原則」自評。',
+      links: [
+        {
+          label: '英文考科考試說明（115 學年度起）',
+          url: 'https://www.ceec.edu.tw/files/file_pool/1/0P091472305863258925/01_115%E5%AD%B8%E5%B9%B4%E5%BA%A6%E8%B5%B7%E9%81%A9%E7%94%A8%E5%AD%B8%E6%B8%AC%E8%8B%B1%E6%96%87%E8%80%83%E7%A7%91%E8%80%83%E8%A9%A6%E8%AA%AA%E6%98%8E.pdf'
+        }
+      ]
+    },
+    {
+      name: '高中英語聽力測驗（大考中心）',
+      badge: '試題示例＋參考試卷',
+      color: '#2563EB',
+      desc: '大考中心公告的英聽試題示例說明與 111 學年度起適用的參考試卷，熟悉辨識句意、基本問答、言談理解與多圖選擇等題型。',
+      url: 'https://www.ceec.edu.tw/xmdoc?xsmsid=0J018576253614017417',
+      urlLabel: '試題示例／參考試卷 →',
+      tip: '英聽每題只播一次，作答前先快速掃過選項，預測會考的是時間、地點還是人物關係。',
+      links: []
     },
     {
       name: '全民英檢 GEPT（LTTC 官方）',
-      badge: '免費樣題＋i學網模擬考',
+      badge: '初～高級官方練習題＋音檔',
       color: '#0D9488',
-      desc: '提供初／中／中高級範例試題 PDF 與音檔，另可免費使用「全民英檢 i 學網」線上聽讀全真模擬試卷。',
-      url: 'https://www.gept.org.tw/',
-      tip: '進入官網 → 測驗介紹（各級範例試題）或「全民英檢 i 學網」'
+      desc: 'LTTC 官方練習題頁面含聽力音檔、閱讀、寫作、口說樣題、正答與聽力稿；另有「全民英檢 i 學網」可線上模擬練習。',
+      url: 'https://www.gept.org.tw/2022/geptpracticee.htm',
+      urlLabel: '初級練習題 →',
+      tip: '先做與自己目標同級的練習題，再搭配本站「GEPT × 劍橋英檢實戰館」對應模組的心智圖複習。',
+      links: [
+        { label: '中級練習題', url: 'https://www.gept.org.tw/2022/geptpractice.htm' },
+        { label: '中高級練習題', url: 'https://www.gept.org.tw/2022/geptpracticehi.htm' },
+        { label: '高級測驗介紹＋線上練習', url: 'https://www.gept.org.tw/exam_intro/t04_introduction.asp' },
+        { label: '全民英檢 i 學網', url: 'https://prep.gept.org.tw/aboutexam' }
+      ]
     },
     {
       name: '劍橋主流英檢（Cambridge English）',
-      badge: 'KET / PET / FCE / CAE 免費樣卷',
+      badge: 'YLE / KET / PET / FCE / CAE 樣卷',
       color: '#6D28D9',
-      desc: '官方免費提供各級 Sample Papers 壓縮檔（含讀寫、Use of English、聽力 MP3、口說範例與解答）。',
-      url: 'https://www.cambridgeenglish.org/exams-and-tests/',
-      tip: '選擇對應級數（A2 Key / B1 Preliminary / B2 First / C1 Advanced）→ Preparation → Sample papers'
+      desc: '各級官方 Preparation 頁面提供免費數位樣卷（聽、讀、寫）與紙本樣卷 ZIP（含口說樣題），兒童英檢 Flyers 另有樣卷 PDF。',
+      url: 'https://www.cambridgeenglish.org/exams-and-tests/qualifications/preparation',
+      urlLabel: '全級別備考總覽 →',
+      tip: '在各級頁面找「Free: Digital sample tests」或「Paper-based sample tests」即可下載；A2 Key／B1 Preliminary 有 for Schools 版本。',
+      links: [
+        { label: 'A2 Flyers（YLE）', url: 'https://www.cambridgeenglish.org/exams-and-tests/qualifications/young-learners/paper/flyers/preparation/index.aspx' },
+        { label: 'A2 Key（KET）', url: 'https://www.cambridgeenglish.org/exams-and-tests/qualifications/key/preparation/index.aspx' },
+        { label: 'B1 Preliminary（PET）', url: 'https://www.cambridgeenglish.org/exams-and-tests/qualifications/preliminary/preparation/index.aspx' },
+        { label: 'B2 First（FCE）', url: 'https://www.cambridgeenglish.org/exams-and-tests/qualifications/first/preparation/index.aspx' },
+        { label: 'C1 Advanced（CAE）', url: 'https://www.cambridgeenglish.org/exams-and-tests/qualifications/advanced/preparation/index.aspx' }
+      ]
     }
   ];
 

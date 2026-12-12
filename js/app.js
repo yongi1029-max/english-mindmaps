@@ -1122,30 +1122,41 @@
     });
   }
 
-  // 渲染四大官方免費考古題與英聽下載專區
+  // 渲染官方免費考古題與英聽下載專區（會考・學測・英聽・GEPT・劍橋）
   function renderOfficialResources() {
     const list = (window.EXAM_GENERATOR && window.EXAM_GENERATOR.OFFICIAL_RESOURCES) || [];
     if (!el.officialResourcesPanel || !list.length) return;
     el.officialResourcesPanel.innerHTML = `
-      <h3 style="font-size:15px;font-weight:800;color:#0f172a;">📚 官方免費考古題與英聽下載專區（會考・學測・GEPT・劍橋）</h3>
-      <p style="font-size:12.5px;color:#64748b;margin-top:3px;">想下載完整原卷 PDF 與官方英聽 MP3，可直接點擊以下各考試主辦單位官方網站：</p>
+      <h3 style="font-size:15px;font-weight:800;color:#0f172a;">📚 官方免費考古題與英聽下載專區（會考・學測・英聽・GEPT・劍橋）</h3>
+      <p style="font-size:12.5px;color:#64748b;margin-top:3px;">以下連結全部連到各考試主辦單位的官方網站，原卷 PDF、聽力音檔與參考答案都可免費下載。建議流程：<strong>寫一份官方原卷 → 對答案 → 回本站找對應心智圖複習 → 用無限題庫模擬考補強</strong>。</p>
       <div class="official-grid">
         ${list
           .map(
             (r) => `
-          <div class="official-card" style="--off-color:${r.color};">
+          <div class="official-card" style="--off-color:${escapeHtml(r.color)};">
             <div class="official-card-top">
               <span class="official-name">${escapeHtml(r.name)}</span>
               <span class="official-badge">${escapeHtml(r.badge)}</span>
             </div>
             <div class="official-desc">${escapeHtml(r.desc)}</div>
             <div class="official-tip">💡 ${escapeHtml(r.tip)}</div>
-            <a class="official-link" href="${r.url}" target="_blank" rel="noopener noreferrer">前往官方免費下載頁 →</a>
+            <a class="official-link" href="${escapeHtml(r.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(r.urlLabel || '前往官方免費下載頁 →')}</a>
+            ${
+              Array.isArray(r.links) && r.links.length
+                ? `<div class="official-sublinks">${r.links
+                    .map(
+                      (lk) =>
+                        `<a class="official-sublink" href="${escapeHtml(lk.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(lk.label)}</a>`
+                    )
+                    .join('')}</div>`
+                : ''
+            }
           </div>
         `
           )
           .join('')}
       </div>
+      <p class="official-footnote">※ 各官網偶爾會改版調整網址；若連結失效，可從該考試官網首頁的「歷屆試題」「練習題」或「Preparation」選單進入。試題著作權屬各主辦單位，僅供個人練習使用。</p>
     `;
   }
 
@@ -1674,19 +1685,100 @@
     el.modalBackdrop.classList.remove('hidden');
   }
 
-  // 擴充指南 Modal
+  // 擴充心智圖指南 Modal（系統使用總覽 + 新增心智圖的實際資料格式）
   function openGuideModal() {
-    el.modalTitle.textContent = '系統使用與學習攻略（413 張三館旗艦版）';
+    const totalCount = Object.values(COLLECTIONS).reduce((sum, c) => sum + c.catalog.length, 0);
+    el.modalTitle.textContent = `擴充心智圖指南（目前共 ${totalCount} 張）`;
     el.modalBody.innerHTML = `
-      <p>本系統整合三大專館，共 <strong>413 張</strong>可列印 A4 心智圖：</p>
-      <ul style="padding-left:18px;display:flex;flex-direction:column;gap:6px;">
-        <li><strong>📚 CEFR 分級館（310 張）</strong>：A1–C2 全階段文法・單字・職場・發音，同步標註 GEPT 與劍橋對照等級。</li>
-        <li><strong>🎯 台灣國高中 63 張文法特輯</strong>：9 大模組（含最新 8 大高頻魔鬼考點），搭配奶油點陣紙感與考試小撇步。</li>
-        <li><strong>🏆 GEPT × 劍橋英檢實戰館（40 張）</strong>：涵蓋 GEPT 初～高級與劍橋 YLE / KET / PET / FCE / CAE / CPE 實戰策略。</li>
+      <div class="guide-toc">
+        <a href="#guide-use">① 三館與學習工具</a>
+        <a href="#guide-add">② 新增一張心智圖</a>
+        <a href="#guide-format">③ 資料欄位說明</a>
+        <a href="#guide-check">④ 上線前檢查</a>
+      </div>
+
+      <h3 class="guide-h" id="guide-use">① 三館與學習工具</h3>
+      <ul class="guide-list">
+        <li><strong>📚 CEFR 分級館（${COLLECTIONS.cefr.catalog.length} 張）</strong>：A1–C2 文法・單字・溝通寫作・片語動詞・發音，各級標註 GEPT 與劍橋對照。</li>
+        <li><strong>🎯 台灣國高中文法特輯（${COLLECTIONS.tw55.catalog.length} 張）</strong>：9 大模組，涵蓋段考、會考、學測與高頻魔鬼考點。</li>
+        <li><strong>🏆 GEPT × 劍橋英檢實戰館（${COLLECTIONS.exam40.catalog.length} 張）</strong>：GEPT 初～高級與劍橋 YLE / KET / PET / FCE / CAE / CPE 實戰策略。</li>
       </ul>
-      <p><strong>進階學習工具：</strong>每張皆支援 <strong>✅ 已學會 / ⭐ 待複習</strong>（自動儲存於本機瀏覽器）、<strong>📝 5 題即時隨堂小測驗</strong>、<strong>🎲 10 題隨機模擬考</strong>、<strong>✨ 考點黃色螢光高亮</strong>、<strong>🔊 美式／英式朗讀</strong> 與 <strong>🔗 跨館延伸閱讀</strong>。</p>
-      <p><strong>列印 A4 PDF 技巧：</strong>點選列印 → 目的地選 <strong>另存為 PDF</strong>、紙張 <strong>A4</strong>、邊界 <strong>無</strong>、勾選 <strong>背景圖形</strong>。</p>
+      <p>每張圖都有 <strong>✅ 已學會／⭐ 待複習</strong>（存在本機瀏覽器）、<strong>📝 5 題隨堂小測驗</strong>、<strong>✨ 考點高亮</strong>、<strong>👁️ 遮罩背誦</strong>、<strong>🔊 美式／英式朗讀</strong>與 <strong>🔗 複製分享連結</strong>。頂部另有 <strong>🏆 無限題庫模擬考</strong>（10／20／50／200 題、不重複新題）、<strong>🔥 錯題本</strong>、<strong>📚 官方考古題</strong>與 <strong>📊 學習進度儀表板</strong>（可匯出／匯入 JSON 備份）。</p>
+
+      <h3 class="guide-h" id="guide-add">② 新增一張心智圖（兩個步驟）</h3>
+      <p><strong>步驟 1：在目錄檔加一列。</strong>目錄決定卡片出現在哪一館、哪一級、哪個分類；沒有目錄列的資料不會顯示。</p>
+      <table class="guide-table">
+        <thead><tr><th>館別</th><th>目錄檔</th><th>編號格式</th><th>內容檔／變數</th></tr></thead>
+        <tbody>
+          <tr><td>CEFR 分級館</td><td><code>data/catalog.js</code></td><td><code>A1-51</code>、<code>B2-56</code></td><td><code>data/maps-a1.js</code>～<code>maps-c2.js</code><br><code>window.MINDMAP_DATA</code></td></tr>
+          <tr><td>國高中特輯</td><td><code>data/tw-catalog.js</code></td><td><code>TW-64</code></td><td><code>data/maps-tw-1.js</code>～<code>maps-tw-5.js</code><br><code>window.TW_MINDMAP_DATA</code></td></tr>
+          <tr><td>GEPT × 劍橋館</td><td><code>data/exam-catalog.js</code></td><td><code>EX-41</code></td><td><code>data/maps-exam-1.js</code>～<code>maps-exam-2.js</code><br><code>window.EXAM_MINDMAP_DATA</code></td></tr>
+        </tbody>
+      </table>
+      <p>目錄每一列固定 5 個欄位：<code>[編號, 級別或模組代號, 分類, 中文標題, 圓心英文標籤]</code>。分類必須和該館篩選按鈕的文字完全相同（CEFR：${COLLECTIONS.cefr.categories.slice(1).join('、')}；國高中：${COLLECTIONS.tw55.categories.slice(1).join('、')}；英檢館：${COLLECTIONS.exam40.categories.slice(1).join('、')}）。</p>
+      <pre class="code-block">// data/catalog.js 的 raw 陣列最後加一列
+['A1-51', 'A1', '文法', 'there is / there are 存在句', 'There is / There are']</pre>
+
+      <p><strong>步驟 2：在對應的內容檔加一筆資料。</strong>編號要和目錄完全一致，系統就會自動套用該級代表色、畫出曲線、更新進度與題庫。</p>
+      <pre class="code-block">window.MINDMAP_DATA['A1-51'] = {
+  title: 'there is / there are 存在句',
+  center: 'There is\\nThere are',          // \\n 會在圓心換行
+  core: '表示「某處有某物」時用 ==there is + 單數==、==there are + 複數==。',
+  branches: [                              // 建議 4～6 個分支，最多 8 個
+    {
+      title: '單數與不可數名詞',
+      color: '#D9534F',                    // 可省略，會自動套用預設色盤
+      examples: [
+        { en: '==There is== a cat on the sofa.', zh: '沙發上有一隻貓。' },
+        { en: '==There is== some milk in the fridge.', zh: '冰箱裡有一些牛奶。' }
+      ],
+      note: '選填：規則小提示'
+    }
+    // …其他分支，全部合計 12～18 個例句
+  ],
+  mistake: {
+    wrong: 'There have many people in the park.',
+    right: 'There are many people in the park.',
+    why: '中文「有」直覺翻成 have，但表示存在要用 there be。'
+  },
+  remember: '某處「有」東西 → there be，不是 have！'
+};</pre>
+
+      <h3 class="guide-h" id="guide-format">③ 資料欄位說明</h3>
+      <table class="guide-table">
+        <thead><tr><th>欄位</th><th>必填</th><th>用途</th></tr></thead>
+        <tbody>
+          <tr><td><code>title</code></td><td>✔</td><td>A4 圖頂部標題，建議與目錄中文標題相同</td></tr>
+          <tr><td><code>center</code></td><td>✔</td><td>圓心文字，用 <code>\\n</code> 換行</td></tr>
+          <tr><td><code>core</code></td><td>✔</td><td>一句話講清楚核心用法</td></tr>
+          <tr><td><code>branches</code></td><td>✔</td><td>分支陣列：<code>title</code>、<code>examples</code>（<code>en</code>／<code>zh</code>）、選填 <code>color</code>、<code>note</code></td></tr>
+          <tr><td><code>mistake</code></td><td>✔</td><td>常見錯誤：<code>wrong</code>、<code>right</code>、<code>why</code>，也會變成小測驗題目</td></tr>
+          <tr><td><code>remember</code></td><td>✔</td><td>複習口訣</td></tr>
+          <tr><td><code>examTip</code></td><td>選填</td><td>💡 考試小撇步框（英檢館顯示為「評分官加分撇步」）</td></tr>
+          <tr><td><code>table</code></td><td>選填</td><td>比較表：<code>{ title, headers: [...], rows: [[...], ...] }</code></td></tr>
+          <tr><td><code>quiz</code></td><td>選填</td><td>手寫精選題：<code>{ q, options: ['A. …','B. …','C. …','D. …'], answer: 正解索引（從 0 起算）, explain }</code>，不足 5 題時系統自動用例句補題</td></tr>
+        </tbody>
+      </table>
+      <p>✨ <strong>螢光考點標記</strong>：在 <code>core</code>、例句、<code>examTip</code> 或表格中用 <code>==文字==</code> 包起來，就會顯示黃色螢光；朗讀與測驗會自動去掉 <code>==</code>。</p>
+
+      <h3 class="guide-h" id="guide-check">④ 上線前檢查</h3>
+      <ul class="guide-list">
+        <li>新增的是全新內容檔時，記得在 <code>index.html</code> 底部加上對應的 <code>&lt;script src="data/…"&gt;</code>，且要放在 <code>js/app.js</code> 之前。</li>
+        <li>總張數會依目錄自動計算；但 <code>index.html</code> 頁首副標、館別按鈕與 <code>js/app.js</code> 的館別說明文字是手寫的（例如「310 張」「63 張」），張數改變時請一併更新。</li>
+        <li>直接用瀏覽器開啟 <code>index.html</code>，搜尋新編號，確認卡片出現、A4 圖排版正常、隨堂小測驗能作答。</li>
+        <li>確認無誤後再推上 GitHub，GitHub Pages 約 1～2 分鐘後更新線上版。</li>
+      </ul>
+
+      <h3 class="guide-h">🖨️ 列印 A4 PDF 技巧</h3>
+      <p>點選列印 → 目的地選 <strong>另存為 PDF</strong>、紙張 <strong>A4</strong>、邊界 <strong>無</strong>、勾選 <strong>背景圖形</strong>。</p>
     `;
+    el.modalBody.querySelectorAll('.guide-toc a').forEach((a) => {
+      a.addEventListener('click', (e) => {
+        e.preventDefault();
+        const target = el.modalBody.querySelector(a.getAttribute('href'));
+        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
     el.modalBackdrop.classList.remove('hidden');
   }
 

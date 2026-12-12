@@ -1350,7 +1350,7 @@ mark.hl {
 
 .official-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
   gap: 12px;
   margin-top: 12px;
 }
@@ -1411,6 +1411,113 @@ mark.hl {
 
 .official-link:hover {
   text-decoration: underline;
+}
+
+.official-sublinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed #e2e8f0;
+}
+
+.official-sublink {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--off-color, #1d6fa5);
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  padding: 3px 10px;
+  text-decoration: none;
+}
+
+.official-sublink:hover {
+  background: #ffffff;
+  border-color: var(--off-color, #1d6fa5);
+}
+
+.official-footnote {
+  margin-top: 12px;
+  font-size: 11.5px;
+  color: #94a3b8;
+  line-height: 1.5;
+}
+
+/* ================= 擴充心智圖指南 Modal ================= */
+.guide-toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.guide-toc a {
+  font-size: 12px;
+  font-weight: 700;
+  color: #1d4ed8;
+  background: #eff6ff;
+  border-radius: 999px;
+  padding: 4px 10px;
+  text-decoration: none;
+}
+
+.guide-h {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #0f172a;
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid #e2e8f0;
+  scroll-margin-top: 8px;
+}
+
+.guide-list {
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.modal-body code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  background: #f1f5f9;
+  color: #0f172a;
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+
+.modal-body .code-block code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+}
+
+.guide-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.guide-table th,
+.guide-table td {
+  border: 1px solid #e2e8f0;
+  padding: 6px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
+@media (max-width: 640px) {
+  .guide-table {
+    display: block;
+    overflow-x: auto;
+  }
+}
+
+.guide-table th {
+  background: #f8fafc;
+  font-weight: 800;
+  color: #0f172a;
 }
 
 /* ================= 學習進度儀表板 Modal ================= */
