@@ -699,7 +699,7 @@
   ];
   // 可以互換、同時成立的字不能互當干擾選項
   const INTERCHANGEABLE = [
-    ['which', 'that'], ['who', 'that'], ['who', 'whom'], ['although', 'though', 'even though'],
+    ['a', 'an'], ['which', 'that'], ['who', 'that'], ['who', 'whom'], ['although', 'though', 'even though'],
     ['because', 'since'], ['must', 'have to'], ['may', 'might', 'could'], ['will', 'shall'],
     ['while', 'whereas'], ['however', 'nevertheless'], ['despite', 'in spite of'],
     ['because of', 'due to'], ['moreover', 'furthermore', 'besides'], ['therefore', 'thus'],
@@ -717,6 +717,120 @@
     return 'other';
   }
 
+  // ---- 依答案本身變化詞形來出錯誤選項（parked → parking / to park / park），最像真正的文法考題 ----
+  const IRREGULAR = [
+    'be was were been being is are am', 'go went gone going goes', 'take took taken taking takes',
+    'give gave given giving gives', 'get got gotten getting gets', 'make made making makes',
+    'do did done doing does', 'have had having has', 'see saw seen seeing sees', 'come came coming comes',
+    'know knew known knowing knows', 'think thought thinking thinks', 'tell told telling tells',
+    'say said saying says', 'find found finding finds', 'leave left leaving leaves', 'feel felt feeling feels',
+    'bring brought bringing brings', 'buy bought buying buys', 'catch caught catching catches',
+    'teach taught teaching teaches', 'write wrote written writing writes', 'speak spoke spoken speaking speaks',
+    'break broke broken breaking breaks', 'choose chose chosen choosing chooses', 'eat ate eaten eating eats',
+    'drink drank drunk drinking drinks', 'begin began begun beginning begins', 'swim swam swum swimming swims',
+    'run ran running runs', 'sit sat sitting sits', 'stand stood standing stands', 'lose lost losing loses',
+    'meet met meeting meets', 'pay paid paying pays', 'send sent sending sends', 'spend spent spending spends',
+    'build built building builds', 'keep kept keeping keeps', 'sleep slept sleeping sleeps',
+    'hold held holding holds', 'read reading reads', 'put putting puts', 'cut cutting cuts', 'let letting lets',
+    'set setting sets', 'hit hitting hits', 'cost costing costs', 'shut shutting shuts', 'hurt hurting hurts',
+    'fall fell fallen falling falls', 'forget forgot forgotten forgetting forgets', 'grow grew grown growing grows',
+    'drive drove driven driving drives', 'ride rode ridden riding rides', 'rise rose risen rising rises',
+    'wear wore worn wearing wears', 'steal stole stolen stealing steals', 'fly flew flown flying flies',
+    'draw drew drawn drawing draws', 'show showed shown showing shows', 'hear heard hearing hears',
+    'win won winning wins', 'sell sold selling sells', 'understand understood understanding understands',
+    'lie lay lain lying lies', 'lay laid laying lays', 'hide hid hidden hiding hides', 'shake shook shaken shaking shakes'
+  ].map((l) => l.split(' '));
+  const NOT_VERB_FORMS = new Set(['during', 'nothing', 'something', 'anything', 'everything', 'morning', 'evening', 'ceiling', 'building', 'interesting', 'boring', 'amazing', 'exciting', 'thing', 'king', 'ring', 'sing', 'bring', 'spring', 'string', 'need', 'speed', 'seed', 'feed', 'indeed', 'red', 'bed', 'bus', 'yes', 'this', 'his', 'is', 'was', 'has', 'us', 'as', 'its', 'less', 'news', 'always', 'perhaps', 'series', 'species', 'physics', 'economics']);
+
+  let VOCAB = null;
+  function getVocab() {
+    if (VOCAB) return VOCAB;
+    VOCAB = new Set();
+    const add = (str) => String(str || '').toLowerCase().replace(/==/g, '').split(/[^a-z']+/).forEach((w) => w && VOCAB.add(w));
+    [window.MINDMAP_DATA, window.TW_MINDMAP_DATA, window.EXAM_MINDMAP_DATA].forEach((data) => {
+      Object.values(data || {}).forEach((m) => {
+        (m.branches || []).forEach((b) => (b.examples || []).forEach((ex) => add(ex.en)));
+        if (m.mistake) { add(m.mistake.right); add(m.mistake.wrong); }
+      });
+    });
+    IRREGULAR.forEach((forms) => forms.forEach((f) => VOCAB.add(f)));
+    return VOCAB;
+  }
+
+  function possibleBases(w) {
+    const out = new Set([w]);
+    const add = (b) => { if (b && b.length >= 2) out.add(b); };
+    if (/ies$/.test(w)) add(w.slice(0, -3) + 'y');
+    if (/es$/.test(w)) add(w.slice(0, -2));
+    if (/s$/.test(w) && !/ss$/.test(w)) add(w.slice(0, -1));
+    if (/ied$/.test(w)) add(w.slice(0, -3) + 'y');
+    if (/ed$/.test(w)) { add(w.slice(0, -2)); add(w.slice(0, -1)); if (/([^aeiou])\1ed$/.test(w)) add(w.slice(0, -3)); }
+    if (/ing$/.test(w)) { add(w.slice(0, -3)); add(w.slice(0, -3) + 'e'); if (/([^aeiou])\1ing$/.test(w)) add(w.slice(0, -4)); if (/ying$/.test(w)) add(w.slice(0, -4) + 'ie'); }
+    return Array.from(out);
+  }
+
+  // 回傳同一個字的其他詞形（只留資料裡真的出現過的拼法，避免造出錯字）
+  function wordForms(word) {
+    const w = word.toLowerCase();
+    if (NOT_VERB_FORMS.has(w) || !/^[a-z]+$/.test(w) || w.length < 3) return { forms: [], base: null };
+    const vocab = getVocab();
+    const irr = IRREGULAR.find((forms) => forms.includes(w));
+    if (irr) return { forms: irr.filter((f) => f !== w), base: irr[0] };
+    let best = null;
+    for (const b of possibleBases(w)) {
+      if (!vocab.has(b) && b !== w) continue;
+      const last = b.slice(-1);
+      const cands = [
+        b, b + 's', b + 'es', b.replace(/y$/, 'ies'), b + 'ed', b + 'd', b.replace(/y$/, 'ied'), b + last + 'ed',
+        b + 'ing', b.replace(/e$/, 'ing'), b + last + 'ing', b.replace(/ie$/, 'ying')
+      ].filter((c) => c !== w && vocab.has(c));
+      const uniq = Array.from(new Set(cands));
+      if (!best || uniq.length > best.forms.length) best = { forms: uniq, base: b };
+    }
+    if (!best || !best.forms.length) return { forms: [], base: null };
+    // 看起來是動詞（有 -ing 或 -ed 形）才加 to + 原形
+    const looksVerb = [w, ...best.forms].some((f) => /(ing|ed)$/.test(f)) && vocab.has(best.base);
+    return { forms: best.forms, base: looksVerb ? best.base : null };
+  }
+
+  // 空格前若是 like / love / start 這類「接 to V 或 V-ing 都對」的字，就不能拿另一種當錯誤選項
+  const BOTH_TO_AND_ING = /\b(like|likes|liked|love|loves|loved|hate|hates|hated|start|starts|started|begin|begins|began|continue|continues|continued|prefer|prefers|preferred)\s*$/i;
+
+  function morphVariants(ans, sentence) {
+    const origWords = ans.split(/\s+/);
+    const before = sentence.split('______')[0] || '';
+    const bothOk = BOTH_TO_AND_ING.test(before.trim());
+    const variants = [];
+    origWords.forEach((ow, wi) => {
+      const lw = ow.toLowerCase();
+      if (WORD_CLASSES.some((c) => c.includes(lw))) return;
+      const { forms, base } = wordForms(ow);
+      const cap = /^[A-Z]/.test(ow);
+      const allCaps = ow.length > 1 && ow === ow.toUpperCase();
+      const fix = (f) => (allCaps ? f.toUpperCase() : cap ? f.charAt(0).toUpperCase() + f.slice(1) : f);
+      forms.forEach((f) => {
+        if (bothOk && (/ing$/.test(f) || /ing$/.test(lw))) return;
+        const v = origWords.slice();
+        v[wi] = fix(f);
+        variants.push(v.join(' '));
+      });
+      // 「to + 原形」只加在答案的第一個字（parked outside → to park outside）
+      if (base && wi === 0 && !bothOk && origWords[0].toLowerCase() !== 'to') {
+        const v = origWords.slice();
+        v[0] = cap ? 'To ' + base : 'to ' + base;
+        variants.push(v.join(' '));
+      }
+    });
+    // 答案以 to 開頭（to travel）→ 去掉 to 或改成 -ing
+    if (origWords.length >= 2 && origWords[0].toLowerCase() === 'to') {
+      const rest = origWords.slice(1);
+      const { forms } = wordForms(rest[0]);
+      variants.push(rest.join(' '));
+      if (!bothOk) forms.filter((f) => /ing$/.test(f)).forEach((f) => variants.push([f, ...rest.slice(1)].join(' ')));
+    }
+    return Array.from(new Set(variants)).filter((v) => v.toLowerCase() !== ans.toLowerCase());
+  }
+
   function pickDistractors(ans, sentence, sameMapTokens, globalTokens, globalOriginal) {
     const ansL = ans.toLowerCase();
     const sentL = ' ' + sentence.toLowerCase().replace(/[^a-z'\s-]/g, ' ').replace(/\s+/g, ' ') + ' ';
@@ -729,6 +843,15 @@
       if (banned.has(wl)) return false;
       if (sameMapTokens.has(wl)) return false; // 同一張圖的考點字常常也說得通，不拿來當錯誤選項
       if (sentL.includes(` ${wl} `)) return false;
+      // 拼出「as as」「little little」「a an」這種一看就錯的組合不算好選項
+      const parts = wl.split(/\s+/);
+      for (let i = 1; i < parts.length; i += 1) {
+        if (parts[i] === parts[i - 1]) return false;
+        if (/^(a|an|the)$/.test(parts[i]) && /^(a|an|the|few|either|every|much|many|some)$/.test(parts[i - 1])) return false;
+      }
+      if (/\bto (not )?to\b/.test(wl)) return false;
+      const fullL = sentL.replace(/ _+ /, ` ${wl} `);
+      if (/ (\w+) \1 /.test(fullL)) return false;
       return true;
     };
 
@@ -754,33 +877,49 @@
           variants.push(v.join(' '));
         });
       });
-      const wc = words.length;
-      const shape = wordShape(ansL);
-      const sameShape = globalTokens.filter(
-        (t) =>
-          /^[a-z][a-z' ]*[a-z]$/.test(t) &&
-          t.split(/\s+/).length === wc &&
-          wordShape(t) === shape &&
-          ok(t) &&
-          !WORD_CLASSES.some((c) => c.includes(t))
-      );
-      pool = [...shuffle(variants.filter(ok)).slice(0, 2), ...shuffle(sameShape).map((t) => globalOriginal.get(t) || t)];
+      const morph = morphVariants(ans, sentence).filter(ok);
+      const swaps = shuffle(variants.filter(ok));
+      // 先用同一個字的其他詞形，再用功能字替換，兩種交錯讓選項有變化
+      const mixed = [];
+      const m2 = shuffle(morph);
+      while (m2.length || swaps.length) {
+        if (m2.length) mixed.push(m2.shift());
+        if (m2.length) mixed.push(m2.shift());
+        if (swaps.length) mixed.push(swaps.shift());
+      }
+      pool = mixed;
+      // 單字答案才用其他圖的同類字補（片語答案用其他圖的字會一眼看穿，寧可不出這題）
+      if (words.length === 1) {
+        const shape = wordShape(ansL);
+        const sameShape = globalTokens.filter(
+          (t) =>
+            /^[a-z][a-z']*[a-z]$/.test(t) &&
+            wordShape(t) === shape &&
+            shape !== 'other' &&
+            ok(t) &&
+            !WORD_CLASSES.some((c) => c.includes(t))
+        );
+        pool = pool.concat(shuffle(sameShape).map((t) => globalOriginal.get(t) || t));
+      }
     }
     const picked = [];
+    const seenL = new Set([ansL]);
     for (const w of pool) {
       if (picked.length >= 3) break;
-      if (!picked.includes(w)) picked.push(w);
+      if (!seenL.has(w.toLowerCase())) { picked.push(w); seenL.add(w.toLowerCase()); }
     }
-    for (const w of shuffle(FALLBACK_DISTRACTORS)) {
-      if (picked.length >= 3) break;
-      if (ok(w) && !picked.includes(w)) picked.push(w);
+    if (cls) {
+      for (const w of shuffle(FALLBACK_DISTRACTORS)) {
+        if (picked.length >= 3) break;
+        if (ok(w) && !seenL.has(w)) { picked.push(w); seenL.add(w); }
+      }
     }
     if (picked.length < 3) return null;
     const cap = /^[A-Z]/.test(ans);
     const atStart = /^\s*______/.test(sentence);
     return picked.map((w) => {
       if (cap && atStart) return w.charAt(0).toUpperCase() + w.slice(1);
-      if (!cap && /^[A-Z][a-z]/.test(w) && !/^I\b/.test(w) && WORD_CLASSES.some((c) => c.includes(w.toLowerCase().split(' ')[0]))) {
+      if (!cap && /^[A-Z][a-z]/.test(w) && !/^I\b/.test(w) && (WORD_CLASSES.some((c) => c.includes(w.toLowerCase().split(' ')[0])) || !/\s/.test(w))) {
         return w.charAt(0).toLowerCase() + w.slice(1);
       }
       return w;
@@ -1122,7 +1261,34 @@
     }
   ];
 
+  // 給每張圖的「隨堂小測驗」共用同一套錯誤選項規則
+  let ALL_CLOZE_TOKENS = null;
+  function makeClozeDistractors(ans, sentence, sameMapTokens) {
+    if (!ALL_CLOZE_TOKENS) {
+      const set = new Set();
+      const orig = new Map();
+      [window.MINDMAP_DATA, window.TW_MINDMAP_DATA, window.EXAM_MINDMAP_DATA].forEach((data) => {
+        Object.values(data || {}).forEach((m) =>
+          (m.branches || []).forEach((b) =>
+            (b.examples || []).forEach((ex) => {
+              (String(ex.en || '').match(/==([^=]{2,26})==/g) || []).forEach((x) => {
+                const o = x.replace(/==/g, '').trim();
+                const t = o.toLowerCase();
+                set.add(t);
+                if (!orig.has(t)) orig.set(t, o);
+              });
+            })
+          )
+        );
+      });
+      ALL_CLOZE_TOKENS = { list: Array.from(set), orig };
+    }
+    const same = new Set(Array.from(sameMapTokens || []).map((t) => String(t).toLowerCase()));
+    return pickDistractors(ans, sentence, same, ALL_CLOZE_TOKENS.list, ALL_CLOZE_TOKENS.orig);
+  }
+
   window.EXAM_GENERATOR = {
+    makeClozeDistractors,
     generateFreshExam,
     getSeenCount,
     getPoolSize,

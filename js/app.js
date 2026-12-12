@@ -823,7 +823,12 @@
       const fallbackPool = GRAMMAR_DISTRACTORS.filter(
         (t) => t.toLowerCase() !== ansLower && !localPool.some((l) => l.toLowerCase() === t.toLowerCase())
       );
-      const distractors = [...shuffle(localPool), ...shuffle(fallbackPool)].slice(0, 3);
+      let distractors = null;
+      if (window.EXAM_GENERATOR && window.EXAM_GENERATOR.makeClozeDistractors) {
+        // 與題庫模擬考同一套規則：用答案本身的其他詞形與同類字當錯誤選項
+        distractors = window.EXAM_GENERATOR.makeClozeDistractors(picked.ans, picked.blanked, poolTokens);
+      }
+      if (!distractors) distractors = [...shuffle(localPool), ...shuffle(fallbackPool)].slice(0, 3);
       if (distractors.length < 3) continue;
 
       const opts = shuffle([
